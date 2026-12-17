@@ -1,0 +1,516 @@
+.auth {
+  display: grid;
+  grid-template-columns: 45% 55%;
+  min-height: 100svh;
+}
+.story,
+.welcome {
+  background:
+    url(/parcel.svg), linear-gradient(135deg, #123787, #1647a6 53%, #172b77);
+  color: #fff;
+}
+.official .story {
+  background: url(/parcel.svg), linear-gradient(145deg, #10244a, #123669);
+}
+.story {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 40px clamp(30px, 4vw, 80px);
+  gap: 32px;
+}
+.story .brand,
+.story .brand small,
+.story h2 {
+  color: white;
+}
+.story .brand img {
+  background: white;
+  border-radius: 14px;
+  padding: 4px;
+}
+.story > div {
+  max-width: 610px;
+  margin: auto;
+}
+.story > div img {
+  margin-bottom: 28px;
+  width: 100%;
+}
+.story h2 {
+  font-size: clamp(30px, 3vw, 48px);
+  line-height: 1.18;
+}
+.story p {
+  font-size: 17px;
+  color: #e4edff;
+  margin-top: 16px;
+  max-width: 460px;
+}
+.story small[lang] {
+  color: #ffdc6d;
+  font-weight: 600;
+}
+.workspace {
+  display: flex;
+  flex-direction: column;
+  padding: 25px 7%;
+  gap: 22px;
+  min-width: 0;
+}
+.between,
+.account > .wrap,
+.chosen,
+.welcome .wrap > div,
+.empty,
+.steps,
+.steps li,
+.agree,
+.phone {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.between {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.workspace a,
+.workspace button:not(.btn, .eye),
+.intro a {
+  color: var(--blue);
+  font-weight: 650;
+  font-size: 14px;
+}
+.workspace > .between > a,
+.workspace button.assist {
+  color: #405882;
+}
+.authbox,
+.success,
+.needs article,
+.empty {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 10px 36px #10244a0c;
+}
+.authbox,
+.success {
+  width: min(100%, 530px);
+  margin: auto;
+  padding: clamp(24px, 3vw, 42px);
+}
+.fields:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.auth h1,
+.portal h1 {
+  font: 800 clamp(27px, 2.4vw, 36px)/1.22 var(--heading);
+  letter-spacing: -0.035em;
+}
+.authbox .tile {
+  background: #eaf1ff;
+  color: var(--blue);
+}
+.auth form {
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.auth form input,
+.auth form select {
+  background: white;
+  color: var(--navy);
+  font-size: 16px;
+  min-height: 48px;
+  min-width: 0;
+}
+.phone {
+  position: relative;
+}
+.phone span {
+  position: absolute;
+  left: 14px;
+  top: 19px;
+  padding-right: 12px;
+  border-right: 1px solid #bfcddd;
+}
+.phone input {
+  padding-left: 68px;
+}
+.pair,
+.needs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+}
+.pair label {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.agree,
+.policies {
+  font-size: 13px;
+  font-weight: 450;
+  color: #435572;
+}
+.agree input {
+  width: 19px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--blue);
+}
+.policies {
+  margin: -18px 0 -12px 30px;
+}
+.auth .btn {
+  min-height: 50px;
+  font-size: 16px;
+}
+.auth button:disabled {
+  opacity: 0.57;
+  cursor: default;
+}
+.auth button:enabled:active {
+  transform: translateY(1px);
+}
+.auth .alternate {
+  text-align: center;
+  font-size: 14px;
+}
+.authbox p[role="alert"] {
+  color: #ab1f32;
+  background: #fff2f4;
+  border-radius: 8px;
+  padding: 10px;
+}
+.dev,
+.inbox {
+  color: #835000;
+  background: #fff5d9;
+  border: 1px solid #f7e5b2;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 650;
+  align-self: start;
+  border-radius: 9px;
+}
+.inbox {
+  align-self: stretch;
+  font-size: 14px;
+}
+.inbox b {
+  letter-spacing: 3px;
+  font-size: 18px;
+  display: block;
+}
+.chosen {
+  border-radius: 12px;
+  background: #eff5ff;
+  padding: 12px;
+  color: var(--royal);
+}
+.chosen a {
+  margin-left: auto;
+}
+.chosen strong,
+.avatar small {
+  display: block;
+}
+.steps {
+  justify-content: space-between;
+  color: #52627c;
+  font-size: 12px;
+  font-weight: 600;
+}
+.steps li {
+  gap: 6px;
+}
+.steps b,
+.avatar span:first-child {
+  display: grid;
+  place-items: center;
+  background: #edf2fa;
+  border-radius: 50%;
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+.steps [aria-current],
+.steps li:has(~ [aria-current]) {
+  color: var(--blue);
+}
+.steps [aria-current] b,
+.avatar span:first-child {
+  background: var(--blue);
+  color: white;
+}
+.digits {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(4px, 0.7vw, 12px);
+  position: relative;
+}
+.digits span {
+  display: grid;
+  place-items: center;
+  height: 58px;
+  border-radius: 10px;
+  border: 1px solid #afc0db;
+  font-size: 24px;
+}
+.digits input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  height: 100%;
+  margin: 0;
+}
+.digits:focus-within .active {
+  outline: 2px solid var(--blue);
+  background: #f3f8ff;
+}
+.account {
+  background: white;
+  box-shadow: var(--shadow);
+}
+.account > .wrap {
+  min-height: 84px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 14px 0;
+  gap: 14px;
+}
+.account nav {
+  margin-right: auto;
+  gap: 6px 18px;
+}
+.avatar {
+  font-size: 14px;
+  text-align: left;
+  max-width: 220px;
+  overflow-wrap: anywhere;
+}
+.avatar span:first-child {
+  width: 38px;
+  height: 38px;
+}
+.avatar small {
+  color: var(--muted);
+}
+.portal {
+  padding-bottom: 50px;
+  overflow-wrap: anywhere;
+}
+.welcome {
+  padding: 44px 0;
+}
+.welcome p,
+.intro p {
+  margin: 12px 0;
+  font-size: 16px;
+}
+.welcome .wrap > div {
+  font-size: 14px;
+  color: #b8ffdc;
+}
+.empty {
+  padding: 22px;
+  margin-top: 28px;
+  justify-content: center;
+  color: var(--muted);
+}
+.empty svg,
+.needs svg {
+  color: var(--blue);
+}
+.success {
+  text-align: center;
+  align-items: center;
+  margin-top: 8vh;
+  width: min(92%, 550px);
+}
+.success svg {
+  color: #169b62;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .success svg {
+    animation: appear 0.24s ease-out;
+  }
+  @keyframes appear {
+    from {
+      transform: scale(0.6);
+      opacity: 0;
+    }
+  }
+}
+.intro {
+  max-width: 980px;
+  padding-top: 32px;
+}
+.intro .tile {
+  margin: 24px 0 12px;
+}
+.needs {
+  margin: 32px 0;
+}
+.needs article {
+  padding: 28px;
+}
+.needs h2 {
+  font-size: 22px;
+  margin: 16px 0;
+}
+.needs ul {
+  list-style: disc;
+  padding-left: 22px;
+  line-height: 2;
+}
+:lang(ta):is(h1, h2) {
+  letter-spacing: normal;
+  line-height: 1.55;
+}
+@media (max-width: 1100px) {
+  .workspace {
+    padding: 24px 4%;
+  }
+  .steps li {
+    flex-direction: column;
+    text-align: center;
+  }
+  .account > .wrap {
+    justify-content: center;
+  }
+  .account nav {
+    margin: auto;
+  }
+}
+@media (max-width: 880px) {
+  .auth,
+  .needs {
+    grid-template-columns: 1fr;
+  }
+  .story {
+    align-items: center;
+    padding: 14px;
+  }
+  .story > div,
+  .story small[lang] {
+    display: none;
+  }
+  .workspace {
+    gap: 14px;
+    padding: 16px 4%;
+  }
+  .workspace > .between {
+    width: min(100%, 530px);
+    margin: auto auto 0;
+  }
+  .account nav {
+    justify-content: center;
+  }
+  .success {
+    margin-top: 26px;
+  }
+}
+@media (max-width: 520px) {
+  .authbox {
+    padding: 18px;
+    gap: 12px;
+  }
+  .pair {
+    grid-template-columns: 1fr;
+  }
+  .steps {
+    font-size: 11px;
+    gap: 5px;
+  }
+  .workspace > .between > a {
+    font-size: 12px;
+  }
+  .between {
+    gap: 4px;
+  }
+  .workspace .switch select {
+    padding: 0 26px 0 30px;
+    font-size: 12px;
+  }
+  .workspace .switch svg {
+    left: 7px;
+  }
+  .workspace .switch svg:last-child {
+    left: auto;
+    right: 6px;
+  }
+  .auth h1,
+  .portal h1 {
+    font-size: 24px;
+  }
+  .auth .btn {
+    font-size: 14px;
+  }
+  .auth form {
+    gap: 12px;
+  }
+  .policies {
+    margin-top: -10px;
+  }
+  .digits span {
+    height: 48px;
+  }
+  .chosen {
+    flex-wrap: wrap;
+  }
+  .account > .wrap {
+    gap: 10px;
+  }
+  .account nav {
+    width: 100%;
+  }
+  .account .avatar {
+    max-width: 160px;
+  }
+  .account .brand {
+    font-size: 20px;
+  }
+  .brand:lang(ta) small {
+    font-size: 9px;
+  }
+  .auth .alternate a {
+    display: flex;
+  }
+  .steps:lang(ta) {
+    font-size: 10px;
+  }
+  .workspace .between:lang(ta) {
+    justify-content: center;
+    column-gap: 12px;
+  }
+}
+
+@media (max-width: 880px) {
+  .auth {
+    grid-template-rows: auto 1fr;
+  }
+  .workspace > .between {
+    margin-top: 0;
+  }
+  .workspace {
+    justify-content: space-between;
+  }
+}
+.authbox .phone b {
+  white-space: nowrap;
+}
+.authbox p b {
+  white-space: nowrap;
+}
+.authbox .chosen a {
+  min-width: 44px;
+}
