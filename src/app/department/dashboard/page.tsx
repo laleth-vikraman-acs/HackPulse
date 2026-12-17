@@ -1,6 +1,9 @@
-import Portal from "@/components/Portal";
 import { requireRole } from "@/lib/session";
-export const metadata = { title: "Department Dashboard" };
+import { department } from "@/lib/investigation/office";
+import DepartmentLayout from "@/components/department/Department";
 export default async function Page() {
-  return <Portal user={await requireRole("department")} />;
+  const user = await requireRole("department");
+  return (
+    <DepartmentLayout user={user} initial={department(user)} view="overview" />
+  );
 }

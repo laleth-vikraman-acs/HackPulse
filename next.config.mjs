@@ -1,5 +1,10 @@
 export default {
   devIndicators: false,
-  serverExternalPackages: ["twilio"],
-  distDir: process.env.TEST_BUILD === "1" ? ".next-test" : ".next",
+  serverExternalPackages: ["twilio", "sharp"],
+  distDir:
+    process.env.TEST_BUILD === "1"
+      ? ".next-test"
+      : process.env.PROPERTY_DEMO === "1"
+        ? ".next-demo"
+        : ".next",
 };

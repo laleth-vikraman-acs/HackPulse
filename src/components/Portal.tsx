@@ -1,4 +1,7 @@
-﻿"use client";
+"use client";
+import { Start, Dashboard } from "./requests/Common";
+import type { Summary } from "@/lib/applications";
+
 import Link from "next/link";
 import { useState, useRef } from "react";
 import {
@@ -6,7 +9,6 @@ import {
   LogOut,
   ChevronDown,
   ArrowLeft,
-  Inbox,
   ClipboardList,
   Files,
 } from "lucide-react";
@@ -15,6 +17,7 @@ import { Services } from "./Services";
 import { findService } from "@/config/services";
 import { translations } from "@/config/requirements";
 import { districts, tamilDistricts, type Account } from "@/lib/validation";
+import { useLand } from "./land/lang";
 import { post } from "./post";
 export function AccountBar({
   user,
@@ -39,6 +42,11 @@ export function AccountBar({
           {!home && <Link href="/">{t("Home", "முகப்பு")}</Link>}
           <Link href={dashboard}>{title}</Link>
           {citizen && (
+            <Link href="/citizen/properties">
+              {t("My Properties", "எனது சொத்துகள்")}
+            </Link>
+          )}
+          {citizen && (
             <Link href={dashboard + "#services"}>
               {t("Citizen Services", "குடிமக்கள் சேவைகள்")}
             </Link>
@@ -56,8 +64,12 @@ export function AccountBar({
         <button
           className="btn outlineBtn logout"
           onClick={async () => {
-            if ((await post({ action: "logout" })).ok) location.replace("/");
-            else set(true);
+            if ((await post({ action: "logout" })).ok) {
+              for (const key of Object.keys(sessionStorage))
+                if (key.startsWith("ent-request-"))
+                  sessionStorage.removeItem(key);
+              location.replace("/");
+            } else set(true);
           }}
         >
           <LogOut size={17} />
@@ -103,19 +115,44 @@ export default function Portal({
   user,
   id,
   success = false,
+  land,
+  demo,
+  total = 0,
+  rows = [],
+  pid,
 }: {
   user: Account;
   id?: string;
   success?: boolean;
+  demo?: boolean;
+  total?: number;
+  rows?: Summary[];
+  pid?: string;
+  land?: {
+    ref: string;
+    name: string;
+    place: string;
+    survey: string;
+    role: string;
+  };
 }) {
   const { t, ta } = useLanguage(),
     s = findService(id ?? null),
     dept = user.role === "department";
+  const { l } = useLand();
   const title = s && (ta ? s.ta : s.title);
   return (
     <>
-      <AccountBar user={user} />
+      {(success || !s || dept) && <AccountBar user={user} />}
       <main className="portal">
+        {demo && (
+          <div className="caution wrap">
+            {t(
+              "Demo records — No live government connection",
+              "கற்பனைப் பதிவுகள் — நேரடி அரசு இணைப்பு இல்லை",
+            )}
+          </div>
+        )}
         {success ? (
           <section className="panel success">
             <small>
@@ -159,8 +196,50 @@ export default function Portal({
             </span>
             <h1>{title}</h1>
             <p>{ta ? s.detail : s.description}</p>
+            <div className="sheet handoff">
+              {land ? (
+                <>
+                  <strong>
+                    {land.name || land.ref} · {land.survey}
+                  </strong>
+                  <span>{land.place}</span>
+                  <span>
+                    {l("role")} · {l(land.role)}
+                  </span>
+                </>
+              ) : (
+                <span>
+                  {t(
+                    "Assisted entry without a property",
+                    "சொத்து விவரமின்றி உதவி",
+                  )}
+                </span>
+              )}
+              <Link
+                className="back"
+                href={"/citizen/properties?service=" + s.id}
+              >
+                {t("Change property", "சொத்தை மாற்று")}
+              </Link>
+            </div>
+            <Start service={s.id} pid={pid} rows={rows} />
             <div className="needs">
-              {[s.fields, s.documents].map((list, i) => (
+              {[
+                s.fields,
+                Array.from(
+                  new Set([
+                    ...s.documents,
+                    ...(land &&
+                    ["child", "grandchild", "heir", "spouse"].includes(
+                      land.role,
+                    )
+                      ? ["Legal heir certificate", "Death certificate"]
+                      : land?.role === "purchaser"
+                        ? ["Relevant deed"]
+                        : []),
+                  ]),
+                ),
+              ].map((list, i) => (
                 <article key={i}>
                   {i ? <Files /> : <ClipboardList />}
                   <h2>
@@ -178,8 +257,8 @@ export default function Portal({
             </div>
             <p className="notice">
               {t(
-                "These suggestions are optional. Detailed application submission will be available in the next phase.",
-                "இவை பரிந்துரைகள் மட்டுமே. விரிவான விண்ணப்பம் அடுத்த கட்டத்தில் கிடைக்கும்.",
+                "Preparation guidance only. You decide which records to share.",
+                "தயாரிப்புக்கான வழிகாட்டல் மட்டுமே. பகிரும் ஆவணங்களை நீங்களே தேர்வு செய்யலாம்.",
               )}
             </p>
           </section>
@@ -212,18 +291,20 @@ export default function Portal({
                 )}
               </div>
             </section>
-            <div className="empty wrap">
-              <Inbox />
-              {dept
-                ? t(
-                    "No applications have been submitted yet.",
-                    "இதுவரை விண்ணப்பங்கள் சமர்ப்பிக்கப்படவில்லை.",
-                  )
-                : t(
-                    "You haven't started any applications yet.",
-                    "இதுவரை நீங்கள் விண்ணப்பம் தொடங்கவில்லை.",
-                  )}
-            </div>
+            {!dept && (
+              <div className="wrap sheet dashland">
+                <h2>
+                  {l("properties")} · {total}
+                </h2>
+                <Link className="btn outlineBtn" href="/citizen/properties">
+                  {t("Manage properties", "சொத்துகளை நிர்வகிக்கவும்")}
+                </Link>
+                <Link className="btn primary" href="/citizen/properties/new">
+                  + {l("add")}
+                </Link>
+              </div>
+            )}
+            <Dashboard rows={rows} dept={dept} />
             {!dept && (
               <Services
                 choose={(service) => location.assign(service.workflowRoute)}

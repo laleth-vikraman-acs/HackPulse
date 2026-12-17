@@ -9,10 +9,13 @@ const port = 3175,
   baseURL = "http://" + hostname + ":" + port;
 Object.assign(process.env, {
   NODE_ENV: "development",
+  OPENAI_API_KEY: "",
+  AI_DEVICE: "cpu",
   TEST_BUILD: "1",
   DB_FILE: join(mkdtempSync(join(tmpdir(), "ent-")), "qa.sqlite"),
   OTP_PROVIDER: "development",
   DEV_MOBILES: "9000000001,9000000002",
+  DOCUMENT_KEY: randomBytes(32).toString("base64"),
   AUTH_SECRET: randomBytes(48).toString("hex"),
   APP_ORIGIN: baseURL,
 });
@@ -34,7 +37,17 @@ const server = createServer((req, res) => handle(req, res));
 server.on("upgrade", app.getUpgradeHandler());
 await new Promise((resolve) => server.listen(port, hostname, resolve));
 try {
-  const { suite } = await import("./check.mjs");
+  const { suite } = await import(
+    process.argv.includes("--department")
+      ? "./department.mjs"
+      : process.argv.includes("--citizen")
+        ? "./citizen.mjs"
+        : process.argv.includes("--ai")
+          ? "./intelligence.mjs"
+          : process.argv.includes("--requests")
+            ? "./requests.mjs"
+            : "./check.mjs"
+  );
   await suite(baseURL, password);
 } catch (e) {
   console.error(e);

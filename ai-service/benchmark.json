@@ -1,0 +1,174 @@
+{
+  "results": {
+    "ta original CER": [
+      4,
+      165
+    ],
+    "en original CER": [
+      193,
+      826
+    ],
+    "classification": [
+      13,
+      13
+    ],
+    "survey exact match": [
+      12,
+      13
+    ],
+    "unexpected target values": [
+      1,
+      36
+    ],
+    "holder exact match": [
+      11,
+      11
+    ],
+    "area exact match": [
+      12,
+      12
+    ],
+    "unsupported field (no source substring)": [
+      0,
+      82
+    ],
+    "en second CER": [
+      0,
+      408
+    ],
+    "en original paired CER": [
+      192,
+      408
+    ]
+  },
+  "fixtures": [
+    [
+      "tamil",
+      "Patta",
+      875,
+      "cpu",
+      [],
+      4
+    ],
+    [
+      "mixed",
+      "Chitta",
+      469,
+      "cpu",
+      [],
+      7
+    ],
+    [
+      "ec",
+      "EC",
+      235,
+      "cpu",
+      [],
+      8
+    ],
+    [
+      "blur",
+      "Patta",
+      578,
+      "cpu",
+      [
+        "CLAHE",
+        "sharpen",
+        "threshold"
+      ],
+      7
+    ],
+    [
+      "faded",
+      "Patta",
+      547,
+      "cpu",
+      [
+        "CLAHE",
+        "sharpen",
+        "threshold"
+      ],
+      7
+    ],
+    [
+      "shadow",
+      "Patta",
+      688,
+      "cuda",
+      [
+        "illumination",
+        "CLAHE"
+      ],
+      7
+    ],
+    [
+      "rotated",
+      "Patta",
+      1625,
+      "cpu",
+      [
+        "rotate 90",
+        "grayscale"
+      ],
+      7
+    ],
+    [
+      "partial",
+      "Patta",
+      547,
+      "cpu",
+      [],
+      6
+    ],
+    [
+      "multiple",
+      "Patta",
+      781,
+      "cpu",
+      [],
+      8
+    ],
+    [
+      "conflict",
+      "Patta",
+      609,
+      "cpu",
+      [],
+      7
+    ],
+    [
+      "spelling",
+      "Patta",
+      859,
+      "cpu",
+      [],
+      4
+    ],
+    [
+      "sale",
+      "sale",
+      406,
+      "cpu",
+      [],
+      10
+    ],
+    [
+      "blank",
+      "unknown",
+      93,
+      "cpu",
+      [],
+      0
+    ]
+  ],
+  "ms": 8312,
+  "hardware": {
+    "cuda": true,
+    "torch": "2.11.0+cu128",
+    "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU",
+    "freeMB": 5026,
+    "checkpoint": false,
+    "loaded": false
+  },
+  "peakBytes": 32550400
+}

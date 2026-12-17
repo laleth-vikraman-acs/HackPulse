@@ -1,6 +1,8 @@
 
 ## Team Name : HackPulse
 
+See the [Phase 7 engineering report](PHASE7.md) for the investigation workflow, configuration and verification. Run `npm run dev:ai` to start the portal and both local workers after setup.
+
 ## Team Members
 
 1. **Laleth Vikraman A C S**
@@ -21,7 +23,11 @@
 
 Your Digital Land Companion · உங்கள் நிலம், எங்கள் வழிகாட்டுதல்.
 
-Independent Tamil Nadu land-record guidance prototype. Phase 2 adds persistent accounts and role-specific portals. Verifying a phone confirms access to that number only. It does not verify identity, title or government records.
+Independent Tamil Nadu land-record guidance prototype. [Phase 4](PHASE4.md) adds bilingual application forms, private evidence and an internal department queue. Back up the server document key separately from the database. See [the Phase 3 guide](PHASE3.md) for demo instructions and coverage. Verifying a phone confirms access to that number only. It does not verify identity, title or government records.
+
+[Phase 6 citizen portal report and walkthrough](PHASE6.md) covers the dashboard, department requests, private vault, reports and new browser tests.
+
+[Phase 5 setup, results and screenshots](PHASE5.md) covers Tamil and English document analysis. Use `npm run dev:ai` after configuring Python.
 
 ## Start locally
 
@@ -43,7 +49,7 @@ The database defaults to .data/local.sqlite. Initialization applies the versione
 1. Select a service on the homepage and choose registration. Use a fictional name such as R. Muthu or ரா. முத்து and the simulator input 9000000001 or 9000000002. Use only sample details. No text messages are sent in this mode.
 2. Give consent and continue. Read the six digits in the gold local development SMS inbox on the verification screen. Type or paste the code. The timer is five minutes. A resend is available after 60 seconds. Five unsuccessful checks lock a challenge. A number can request up to six sends per hour.
 3. Continue to the selected service. Log out and use the same number on Citizen Login to return. Wait at least one minute between sends, including after success. Registering an existing number signs in to its original account after verification and keeps its original details.
-4. Switch English and Tamil using the language menu. Only the interface language is stored in localStorage. Account language is set during registration. A pending challenge survives refresh in the same browser for the same purpose and service.
+4. Switch English and Tamil using the language menu. The interface language is stored in localStorage. Pending application changes use temporary sessionStorage until saved. Account language is set during registration. A pending challenge survives refresh in the same browser for the same purpose and service.
 
 The local inbox requires development mode, explicit provider selection, a loopback APP_ORIGIN and a DEV_MOBILES allowlist. Never use real personal information in simulator mode. Keep the development server bound to loopback.
 
@@ -84,8 +90,8 @@ See [Twilio Verify start and cancel](https://www.twilio.com/docs/verify/api/veri
 - src/config/brand.ts defines the visible brand. src/config/services.ts contains the eight allowlisted routes, suggested fields and optional documents. src/config/requirements.ts supplies Tamil labels.
 - src/lib/db.ts and src/lib/auth.ts handle SQLite records, transactions and authentication. src/lib/session.ts resolves the account on every guarded request. Cookie tokens are random, stored hashed and expire after eight hours. POST /api/auth checks the origin and JSON content type. GET /api/profile/[role] returns only the current user's matching profile.
 - src/components contains shared homepage, account, OTP and portal UI. The Next.js App Router serves citizen and department pages separately.
-- Run npm run typecheck, npm run lint, npm run test:unit, npm test and npm run build. The Playwright suite needs installed Google Chrome and a free port 3175. It creates a temporary SQLite database with fictional accounts, uses a random department password and writes screenshots to screenshots/. Expiration and cooldown checks advance timestamps in that test database. No live SMS credentials are used.
-- Future properties and applications can each reference users.id many times. Scope queries by the authenticated user ID. The eight service pages are introductions only. No document uploads, property processing, case queues with real records or government connections are included.
+- Run npm run typecheck, npm run lint, npm run test:unit, npm test, npm run test:requests and npm run build. The Playwright suite needs installed Google Chrome and a free port 3175. It creates a temporary SQLite database with fictional accounts, uses a random department password and writes screenshots to screenshots/. Expiration and cooldown checks advance timestamps in that test database. No live SMS credentials are used.
+- Citizens can save and reuse properties. Service pages prepare requirements for a selected property. Citizen submission and officer review are internal. Government filing and verification remain unavailable.
 
 ## Before deployment
 

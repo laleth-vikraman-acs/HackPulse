@@ -1,0 +1,494 @@
+.studio {
+  --ink: #142950;
+  --light: #f1f6ff;
+  --white: white;
+  min-height: 100dvh;
+  background: #f2f6fb;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  padding-bottom: 20px;
+}
+.studio.dark5 {
+  --ink: #fff;
+  --light: #18376d;
+  --white: #101c36;
+  background: #0a1630;
+}
+.studio.large5 {
+  font-size: 19px;
+}
+.studio :is(h1, h2, h3, p, pre, blockquote) {
+  margin: 0;
+  color: inherit;
+}
+.studio h1,
+.studio h2 {
+  font: 800 1.45em/1.45 var(--heading);
+}
+.studio h2,
+.top5 strong,
+.tag5,
+.head5,
+.top5,
+.flow5,
+.tools5,
+.mobile5,
+.tabs5,
+.ask5,
+.studio header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.top5,
+.head5,
+.pick5,
+.mobile5,
+.desk5,
+.studio > div[role="alert"] {
+  padding: 14px clamp(12px, 3vw, 52px);
+  max-width: 1780px;
+  margin: auto;
+}
+.studio .top5 {
+  position: static;
+  height: auto;
+  box-shadow: none;
+  background: var(--white);
+  border-bottom: 1px solid #dbe4f3;
+}
+.top5 strong {
+  margin-right: auto;
+  color: #2456d8;
+  font-size: 1.24em;
+}
+.head5 > div {
+  margin-right: auto;
+  min-width: 0;
+}
+.studio small {
+  font-size: 0.88em;
+  display: block;
+  line-height: 1.7;
+  opacity: 0.88;
+}
+.studio button,
+.studio a,
+.cases a.analyze5,
+.land a.analyze5 {
+  background: var(--light, #eef5ff);
+  color: #194dbf;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  min-height: 42px;
+  max-width: 100%;
+  padding: 8px 12px;
+  font-weight: 650;
+  font-size: 0.92em;
+  white-space: normal;
+  line-height: 1.55;
+  text-align: start;
+}
+.studio .blue5,
+.studio button[aria-pressed="true"],
+.cases a.nizha5 {
+  background: #2053c6;
+  color: white;
+}
+.studio button:hover {
+  border-color: #5083e4;
+}
+.studio button:disabled {
+  opacity: 0.46;
+  cursor: default;
+}
+.studio button svg,
+.studio a svg {
+  flex: none;
+  max-width: 20px;
+}
+.tag5 {
+  background: #dff5eb;
+  color: #08613f;
+  border-radius: 20px;
+  font-size: 0.9em;
+  padding: 7px 13px;
+  font-weight: 650;
+}
+.studio summary {
+  cursor: pointer;
+  color: #2456d8;
+  font-weight: 650;
+}
+.pick5 {
+  padding-block: 0;
+}
+.pick5 label,
+.body5 label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 9px;
+  cursor: pointer;
+}
+.studio input[type="checkbox"] {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+.desk5 {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.desk5 > * {
+  min-width: 0;
+}
+.viewer5,
+.panel5 {
+  background: var(--white);
+  border: 1px solid #d9e3f0;
+  border-radius: 20px;
+  box-shadow: 0 8px 28px #18375c09;
+  display: flex;
+  flex-direction: column;
+  height: max(620px, calc(100dvh - 232px));
+  overflow: auto;
+}
+.viewer5 {
+  padding: 14px;
+  gap: 10px;
+}
+.flow5,
+.tools5 {
+  gap: 7px;
+}
+.tools5 {
+  justify-content: center;
+  font-weight: 600;
+  font-size: 0.94em;
+}
+.tools5 button {
+  padding: 8px;
+  background: var(--white);
+  border-color: #dce5f4;
+}
+.flow5 input[type="range"] {
+  flex: 1;
+  min-width: 65px;
+}
+.canvas5 {
+  background: #e6ecf5;
+  overflow: auto;
+  min-height: 260px;
+  flex: auto;
+  border-radius: 12px;
+  padding: 12px;
+  overscroll-behavior: contain;
+}
+.paper5 {
+  position: relative;
+  margin: auto;
+  box-shadow: 0 4px 16px #0a274a22;
+}
+.paper5 img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.over5 {
+  position: absolute;
+  inset: 0;
+}
+.over5 img {
+  height: 100%;
+}
+.paper5 mark {
+  position: absolute;
+  background: #ffde4573;
+  outline: 2px solid #d9900c;
+  border-radius: 3px;
+}
+.paper5 i {
+  position: absolute;
+  height: 100%;
+  width: 3px;
+  top: 0;
+  background: #2365e6;
+}
+.separate5 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  align-items: start;
+}
+.studio blockquote,
+.warn5 {
+  padding: 12px;
+  border-radius: 10px;
+  background: #fff4d5;
+  color: #744000;
+}
+.studio .resize5 {
+  width: 14px;
+  align-self: center;
+  writing-mode: vertical-lr;
+  height: 100px;
+  cursor: col-resize;
+  accent-color: #3563c2;
+}
+.studio .screen5 {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  height: 100dvh;
+  border-radius: 0;
+}
+.tabs5 {
+  gap: 3px;
+  padding: 12px;
+  border-bottom: 1px solid #dce4f2;
+}
+.tabs5 button {
+  flex: 1 0 auto;
+  font-size: 0.88em;
+  padding: 7px 10px;
+}
+.body5,
+.body5 article,
+.body5 section {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  min-width: 0;
+}
+.body5 {
+  overflow: auto;
+  padding: 20px;
+  flex: 1;
+}
+.body5 > * {
+  flex: none;
+}
+.body5 article,
+.body5 details {
+  padding: 14px;
+  border: 1px solid #dce5f0;
+  border-radius: 14px;
+}
+.body5 article strong {
+  font-size: 1.1em;
+}
+.body5 details[open] summary {
+  margin-bottom: 12px;
+}
+.body5 input:not([type="checkbox"]),
+.body5 select {
+  min-width: 0;
+  padding: 10px;
+  max-width: 100%;
+  background: var(--white);
+  border-radius: 10px;
+  border: 1px solid #adbed5;
+  color: var(--ink);
+  min-height: 44px;
+}
+.ask5 {
+  position: sticky;
+  bottom: 0;
+  padding: 6px;
+  background: var(--white);
+  border-radius: 12px;
+}
+.ask5 input {
+  flex: 1;
+}
+.bubble5,
+.studio pre {
+  background: var(--light);
+  padding: 18px;
+  white-space: pre-wrap;
+  line-height: 1.95;
+  border-radius: 14px;
+  font-family: inherit;
+}
+.studio .source5 {
+  min-height: 36px;
+  padding: 5px 9px;
+  font-size: 0.87em;
+}
+.matrix5 {
+  overflow: auto;
+}
+.matrix5 table {
+  font-size: 0.92em;
+  text-align: left;
+}
+.matrix5 td,
+.matrix5 th {
+  min-width: 110px;
+  padding: 7px;
+  border-bottom: 1px solid #d6e1ef;
+}
+.studio.dark5 :is(button, a, strong, summary) {
+  color: #fff;
+}
+.cases a.nizha5 {
+  position: fixed;
+  right: 18px;
+  bottom: 110px;
+  z-index: 2;
+  min-height: 46px;
+  padding: 12px 18px;
+  border-radius: 28px;
+  box-shadow: var(--shadow);
+}
+.mobile5 {
+  display: none;
+}
+@media (max-width: 1200px) {
+  .desk5 {
+    display: block;
+  }
+  .mobile5 {
+    display: flex;
+    gap: 6px;
+    padding-bottom: 0;
+  }
+  .resize5,
+  .info5 .viewer5:not(.screen5),
+  .doc5 .panel5 {
+    display: none;
+  }
+  .viewer5,
+  .panel5 {
+    height: auto;
+    min-height: 520px;
+  }
+  .canvas5 {
+    max-height: 68dvh;
+  }
+  .panel5 .body5 {
+    overflow: visible;
+  }
+  .panel5 .tabs5 {
+    position: sticky;
+    top: 0;
+    background: var(--white);
+    z-index: 3;
+  }
+  .panel5 {
+    overflow: visible;
+  }
+  .cases a.nizha5 {
+    position: static;
+    align-self: flex-end;
+    justify-self: end;
+  }
+  .viewer5 .tools5 {
+    position: sticky;
+    top: 0;
+    background: var(--white);
+    z-index: 1;
+  }
+}
+@media (max-width: 600px) {
+  .studio .top5 {
+    gap: 6px;
+  }
+  .studio .head5 {
+    gap: 7px;
+  }
+  .viewer5,
+  .body5,
+  .studio .top5 {
+    padding: 10px;
+  }
+  .studio button,
+  .studio a {
+    padding: 7px 9px;
+  }
+  .studio .tools5 button {
+    padding: 5px;
+  }
+  .tabs5 button {
+    flex: auto;
+  }
+  .studio .switch {
+    max-width: 140px;
+  }
+  .head5 > div {
+    width: 100%;
+  }
+  .studio .canvas5 {
+    padding: 6px;
+  }
+  .mobile5 button {
+    flex: auto;
+  }
+  .desk5 {
+    padding-inline: 8px;
+  }
+  .body5 .flow5 > * {
+    min-width: 0;
+  }
+  .body5 article {
+    padding: 10px;
+  }
+  .studio h1,
+  .studio h2 {
+    font-size: 1.24em;
+  }
+  .studio header label {
+    margin-left: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .panel5 .body5 {
+    animation: panelIn 0.18s ease-out;
+  }
+  @keyframes panelIn {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+}
+
+.studio .closechat5 {
+  display: none;
+}
+@media (max-width: 760px) {
+  .studio .info5 .chatPanel5 {
+    display: flex;
+    position: fixed;
+    inset: 4dvh 0 0;
+    z-index: 30;
+    height: 96dvh;
+    overflow: auto;
+    box-shadow: 0 0 0 100vmax #0e244590;
+  }
+  .studio .closechat5 {
+    display: flex;
+  }
+  .studio .chatPanel5 .body5 {
+    overflow: auto;
+  }
+  .studio .chatPanel5 .tabs5 {
+    display: none;
+  }
+}
+
+.studio .chatPanel5 .flow5 > * {
+  max-width: 100%;
+}
+.studio .chatPanel5 input {
+  font-size: 16px;
+}
+.studio .body5 pre {
+  overflow-wrap: anywhere;
+}

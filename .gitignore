@@ -9,3 +9,13 @@ next-env.d.ts
 .data/
 .next-test/
 *.sqlite*
+
+.next-demo/
+
+.venv/
+__pycache__/
+*.pyc
+*.pkl
+*.pt
+*.pth
+*.traineddata

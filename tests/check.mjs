@@ -1,4 +1,5 @@
-﻿import { chromium } from "playwright";
+import { landSuite } from "./land.mjs";
+import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 mkdirSync("screenshots", { recursive: true });
@@ -195,8 +196,8 @@ export async function suite(baseURL, password) {
     await layout("success");
     await loc(".success a").click();
     await wait("/citizen/services/" + service);
-    await layout("service");
-    await loc(".intro .back").click();
+    await landSuite({ page, db, baseURL, layout, go, service, role });
+    await loc(".intro > .back").click();
     await wait("/citizen/dashboard");
     await layout("dashboard");
     await loc(".avatar").click();
@@ -272,11 +273,15 @@ export async function suite(baseURL, password) {
     assert.equal(both.filter((r) => r.ok).length, 1);
     assert.equal(both.find((r) => r.ok).service, null);
     assert.equal(
-      db.prepare("SELECT count(*) n FROM citizen_profiles").get().n,
+      db
+        .prepare(
+          "SELECT count(*) n FROM citizen_profiles c JOIN users u ON u.id=c.uid WHERE u.mobile='+919000000001'",
+        )
+        .get().n,
       1,
     );
     assert.equal(
-      db.prepare("SELECT name FROM citizen_profiles").get().name,
+      db.prepare("SELECT name FROM citizen_profiles ORDER BY uid").get().name,
       "ரா. முத்து",
     );
     await api({ action: "logout" });

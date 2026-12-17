@@ -1,6 +1,12 @@
-import Portal from "@/components/Portal";
 import { requireRole } from "@/lib/session";
-export const metadata = { title: "Citizen Dashboard" };
+import Frame from "@/components/citizen/Frame";
+import { Overview } from "@/components/citizen/Overview";
+import { demoEnabled } from "@/lib/demo";
 export default async function Page() {
-  return <Portal user={await requireRole("citizen")} />;
+  await requireRole("citizen");
+  return (
+    <Frame section="dashboard">
+      <Overview demo={demoEnabled()} />
+    </Frame>
+  );
 }
