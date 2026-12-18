@@ -1,4 +1,7 @@
 "use client";
+import dynamic from "next/dynamic";
+const Desk = dynamic(() => import("../land9/Desk"), { ssr: false });
+const RiskPanel = dynamic(() => import("./Risk").then((m) => m.RiskPanel));
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -48,6 +51,7 @@ const tabs = [
   "Review Decisions|ஆய்வுத் தீர்மானங்கள்",
   "Recommendations|பரிந்துரைகள்",
   "Activity Log|செயல்பாட்டு வரலாறு",
+  "Risk Assessment|இடர் மதிப்பீடு",
 ];
 const endpoint = "/api/investigations";
 const studio = (aid: string, id: string) =>
@@ -197,6 +201,7 @@ function Graph({ run }: { run: Run7 }) {
   );
 }
 function Log({ run }: { run: Run7 }) {
+  const [limit, more] = useState(15);
   const { t, ta } = useLanguage();
   return (
     <section className="card7">
@@ -204,18 +209,26 @@ function Log({ run }: { run: Run7 }) {
         <History />
         {t("Execution history", "செயல்பாட்டு வரலாறு")}
       </h2>
-      {[...run.logs].reverse().map((l) => (
-        <div className="line7" key={l.seq}>
-          <span>
-            <strong>{tr(agents[l.agent][0], ta)}</strong> ·{" "}
-            {localize(l.summary, ta)}
-            <small>
-              {when(l.at, ta)} · {l.tool} · {l.elapsed} ms
-            </small>
-          </span>
-          <Pill v={l.outcome} />
-        </div>
-      ))}
+      {run.logs
+        .slice(-limit)
+        .reverse()
+        .map((l) => (
+          <div className="line7" key={l.seq}>
+            <span>
+              <strong>{tr(agents[l.agent][0], ta)}</strong> ·{" "}
+              {localize(l.summary, ta)}
+              <small>
+                {when(l.at, ta)} · {l.tool} · {l.elapsed} ms
+              </small>
+            </span>
+            <Pill v={l.outcome} />
+          </div>
+        ))}
+      {run.logs.length > limit && (
+        <button onClick={() => more(limit + 15)}>
+          {t("Show older steps", "முந்தைய படிகள்")}
+        </button>
+      )}
     </section>
   );
 }
@@ -251,7 +264,19 @@ function Citation({
       target="_blank"
       rel="noopener"
       className="cite7"
-      href={studio(aid, f.doc)}
+      href={
+        studio(aid, f.doc) +
+        "&page=" +
+        Math.max(1, f.page) +
+        (f.sourceJob && f.reading !== undefined
+          ? "&job=" +
+            encodeURIComponent(f.sourceJob) +
+            "&reading=" +
+            f.reading +
+            "&enhanced=" +
+            Number(f.method === "enhanced")
+          : "")
+      }
     >
       {content}
       <ArrowUpRight size={15} />
@@ -268,84 +293,88 @@ function Copilot({ detail, app }: { detail: Detail; app: Entry }) {
     >([]),
     [large, expand] = useState(false),
     ref = useRef<HTMLDialogElement>(null);
-  function ask(q: string) {
-    if (!q.trim()) return;
-    const m = detail.current?.memory;
-    let lines: string[] = [],
+  const [asking, working] = useState(false);
+  async function ask(q: string) {
+    if (asking || !q.trim()) return;
+    const prompts = [
+      [/risk.*chang|latest submission|இடர் மாற்ற/i, "compare_risk_versions"],
+      [/duplicate|similarity|நகல்|ஒற்றுமை/i, "get_document_similarity"],
+      [/competing|double sale|இரட்டை/i, "get_transaction_conflicts"],
+      [/coverage|முழுமை/i, "get_risk_coverage"],
+      [
+        /additional documents|missing risk|கூடுதல் ஆவண/i,
+        "get_missing_risk_evidence",
+      ],
+      [/contributed|conflict evidence|முரண்பாடு ஆதார/i, "get_conflict_evidence"],
+      [/risk clarification|இடர் விளக்க/i, "prepare_risk_clarification"],
+      [/factor|records conflict|காரணி/i, "get_risk_factor_breakdown"],
+      [/risk|priority|assessment|இடர்|முன்னுரிமை/i, "get_risk_assessment"],
+      [/changed|version|மாற்ற|பதிப்பு/i, "compare_investigation_versions"],
+      [/history|transaction|வரலா|பரிமாற்ற/i, "get_transaction_timeline"],
+      [/report|preliminary|அறிக்கை/i, "prepare_report_draft"],
+      [/missing|தேவை|விடுபட்ட|இல்லாத/i, "get_missing_evidence"],
+      [/clarification|கோரிக்கை|விளக்க/i, "prepare_clarification_draft"],
+      [
+        /pending|require.*review|human review|நிலுவை|மனித ஆய்வு/i,
+        "get_pending_review_decisions",
+      ],
+      [/summary|summarize|சுருக்க/i, "get_case_summary"],
+      [
+        /compare|patta|sale|extracted|ஒப்பிட|பட்டா|விற்பனை|வாசிப்பு/i,
+        "get_extracted_evidence",
+      ],
+      [/document|ஆவண/i, "get_submitted_documents"],
+      [
+        /finding|review|discrep|survey|inspection|முரண்|ஆய்வு|அளவை|புல எண்/i,
+        "get_investigation_findings",
+      ],
+    ] as const;
+    const tool = prompts.find(([pattern]) => pattern.test(q))?.[1];
+    working(true);
+    let answer = t(
+        "Choose a supported case question above.",
+        "மேலே உள்ள கேள்விகளில் ஒன்றைத் தேர்வு செய்யவும்.",
+      ),
       refs: Fact[] = [];
-    if (/summary|summarize|சுருக்க/i.test(q))
-      lines = [
-        app.ref,
-        service(app.service, ta),
-        app.place?.survey || "",
-        ...Object.values(app.form.answers),
-        ...(m?.findings.map((f) => tr(f.title, ta)) || []),
-      ];
-    else if (m) {
-      if (/changed|version|மாற்ற/i.test(q))
-        lines = m.changes.map((v) => localize(v, ta));
-      else if (/history|transaction|வரலா/i.test(q)) {
-        lines = m.transactions.map((v) => v.date + " " + v.type);
-        refs = m.transactions.flatMap((v) => v.refs);
-      } else if (/report|அறிக்கை/i.test(q)) lines = [m.draft];
-      else if (/compare|patta|sale|ஒப்பிட/i.test(q)) {
-        refs = m.files
-          .filter((f) => ["Patta", "sale"].includes(f.kind))
-          .flatMap((d) =>
-            d.facts.filter((f) =>
-              ["holder", "survey", "area", "buyer"].includes(f.key),
-            ),
-          );
-        lines = refs.map(
-          (r) =>
-            tr(fieldNames[r.key], ta) +
-            " · " +
-            (r.value || localize("UNKNOWN", ta)),
-        );
-      } else if (/document list|submitted documents|ஆவணப் பட்டியல்/i.test(q))
-        lines = m.files.map((v) => v.name + " · " + v.state);
-      else if (
-        /finding|review|discrep|survey|inspection|missing|clarification|முரண்|கோரிக்கை|தேவை|ஆய்வு/i.test(
-          q,
-        )
-      ) {
-        const found = m.findings.filter((f) =>
-          /missing|clarification|தேவை|கோரிக்கை/i.test(q)
-            ? f.request && !f.held
-            : /survey|inspection/i.test(q)
-              ? f.category === "survey"
-              : /review|ஆய்வு/i.test(q)
-                ? !detail.history.some(
-                    (a) =>
-                      a.subject === f.id &&
-                      ["RESOLVED", "CONFIRMED", "DISMISSED"].includes(
-                        a.decision,
-                      ),
-                  )
-                : true,
-        );
-        lines = found.map((f) =>
-          [f.title, f.why, f.reason && !f.held ? f.reason : f.next]
-            .map((v) => tr(v, ta))
-            .join(" · "),
-        );
-        refs = found.flatMap((f) => f.refs);
+    try {
+      if (tool) {
+        const params = new URLSearchParams({
+          aid: app.id,
+          tool,
+          lang: ta || /in tamil/i.test(q) ? "ta" : "en",
+          version: String(detail.current?.version || 0),
+          pair: /patta|sale|பட்டா|விற்பனை/i.test(q) ? "1" : "0",
+          survey: /survey|inspection|அளவை|புல எண்/i.test(q) ? "1" : "0",
+        });
+        const response = await fetch(endpoint + "?" + params, {
+          cache: "no-store",
+        });
+        if (!response.ok) throw Error();
+        const data = await response.json();
+        answer = data.answer;
+        refs = data.refs;
+        if (data.total > refs.length)
+          answer +=
+            "\n" +
+            t(
+              "Showing the first 40 sources. Open Documents for all readings.",
+              "முதல் 40 ஆதாரங்கள் காட்டப்பட்டுள்ளன. அனைத்து வாசிப்புகளுக்கும் ஆவணங்களைப் பார்க்கவும்.",
+            );
       }
+    } catch {
+      answer = t(
+        "Case unavailable. Check your session and assignment.",
+        "விண்ணப்பம் கிடைக்கவில்லை. அனுமதியைச் சரிபார்க்கவும்.",
+      );
     }
-    reply((old) => [
-      ...old,
-      {
-        q,
-        answer:
-          lines.filter(Boolean).join("\n") ||
-          t(
-            "No supported information for this question.",
-            "இந்தக் கேள்விக்கு ஆதாரம் இல்லை.",
-          ),
-        refs,
-      },
-    ]);
+    reply((old) => [...old, { q, answer, refs }]);
+    working(false);
     set("");
+    requestAnimationFrame(() =>
+      ref.current
+        ?.querySelector("article:last-of-type")
+        ?.scrollIntoView({ block: "start" }),
+    );
   }
   return (
     <>
@@ -391,12 +420,17 @@ function Copilot({ detail, app }: { detail: Detail; app: Entry }) {
         {conversation.map((msg, i) => (
           <article className="inset7" key={i}>
             <strong>{msg.q}</strong>
-            <p>{msg.answer}</p>
+            <p style={{ whiteSpace: "pre-line" }}>{msg.answer}</p>
             {msg.refs.map((f, j) => (
               <Citation key={j} f={f} files={detail.files} aid={app.id} />
             ))}
           </article>
         ))}
+        {asking && (
+          <p role="status">
+            {t("Checking case records…", "ஆவணங்களைச் சரிபார்க்கிறது…")}
+          </p>
+        )}
         <form
           className="bar7"
           onSubmit={(e) => {
@@ -618,7 +652,7 @@ export default function Case({ app, row, initial, tab, online }: Props) {
   const { ta, t } = useLanguage(),
     router = useRouter(),
     [detail, set] = useState(initial),
-    [index, select] = useState(tab >= 0 && tab < 10 ? tab : 0),
+    [index, select] = useState(tab >= 0 && tab < 11 ? tab : 0),
     [version, history] = useState(0),
     [busy, lock] = useState(false),
     [error, fail] = useState(false),
@@ -643,15 +677,24 @@ export default function Case({ app, row, initial, tab, online }: Props) {
       !["CANCELLED", "COMPLETED", "PAUSED", "FAILED"].includes(r.state);
   const api = endpoint + "?aid=" + aid;
   useEffect(() => {
+    if (busy) return;
     const ctrl = new AbortController();
     let loading = false;
     async function poll() {
       if (document.hidden || loading) return;
       loading = true;
       try {
-        const res = await fetch(api + "&version=" + version, {
-          signal: ctrl.signal,
-        });
+        const res = await fetch(
+          api +
+            "&version=" +
+            version +
+            "&since=" +
+            encodeURIComponent(detail.stamp),
+          {
+            signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(12000)]),
+          },
+        );
+        if (res.status === 204) return;
         if (!res.ok) {
           if (res.status === 401) location.replace("/department/login");
           else if (res.status === 404)
@@ -676,12 +719,32 @@ export default function Case({ app, row, initial, tab, online }: Props) {
         loading = false;
       }
     }
-    const timer = setInterval(poll, active ? 800 : 5000);
+    document.addEventListener("visibilitychange", poll);
+    window.addEventListener("focus", poll);
+    const timer = active
+      ? setInterval(poll, 1500)
+      : !version &&
+          (app.status === "MORE_INFORMATION_REQUIRED" ||
+            r?.state === "WAITING_FOR_EVIDENCE")
+        ? setInterval(poll, 12000)
+        : undefined;
     return () => {
       ctrl.abort();
       clearInterval(timer);
+      window.removeEventListener("focus", poll);
+      document.removeEventListener("visibilitychange", poll);
     };
-  }, [active, api, version, initial, router]);
+  }, [
+    busy,
+    detail.stamp,
+    r?.state,
+    app.status,
+    active,
+    api,
+    version,
+    initial,
+    router,
+  ]);
   useEffect(() => {
     if (row.unread)
       fetch(endpoint, {
@@ -719,7 +782,8 @@ export default function Case({ app, row, initial, tab, online }: Props) {
         choose("");
         filter("");
       }
-      if (action === "approve" || action === "finish") router.refresh();
+      if (action === "approve" || action === "finish" || action === "request")
+        router.refresh();
       return true;
     } catch {
       fail(true);
@@ -807,7 +871,7 @@ export default function Case({ app, row, initial, tab, online }: Props) {
                 <button
                   className="primary7"
                   disabled={busy}
-                  onClick={() => act("start", { model })}
+                  onClick={() => act("start", { model: detail.model && model })}
                 >
                   <Workflow size={18} />
                   {r
@@ -816,7 +880,7 @@ export default function Case({ app, row, initial, tab, online }: Props) {
                 </button>
               )
             )}
-            <Copilot detail={detail} app={app} />
+            <Copilot key={r?.id || app.id} detail={detail} app={app} />
           </div>
         </div>
         {detail.model && can && !active && (
@@ -827,8 +891,8 @@ export default function Case({ app, row, initial, tab, online }: Props) {
               onChange={(e) => allow(e.target.checked)}
             />{" "}
             {t(
-              "Use external planning with category codes and counts only",
-              "வகைக் குறியீடுகள் மற்றும் எண்ணிக்கையை மட்டும் வெளிப்புறத் திட்டமிடலுக்குப் பகிர்க",
+              "Use OpenAI for planning and draft highlights with categories, severity, counts and evidence availability only",
+              "திட்டம் மற்றும் சுருக்கத்திற்கு வகை, தீவிரம், எண்ணிக்கை மற்றும் ஆதார இருப்பு விவரத்தை மட்டும் OpenAI உடன் பகிர்க",
             )}
           </label>
         )}
@@ -849,6 +913,20 @@ export default function Case({ app, row, initial, tab, online }: Props) {
           </button>
         ))}
       </div>
+      {index === 10 &&
+        (r ? (
+          <RiskPanel
+            key={r.id}
+            run={r}
+            detail={detail}
+            review={review}
+            aid={aid}
+            act={act}
+            open={select}
+          />
+        ) : (
+          none
+        ))}
       {index === 0 && (
         <>
           <div className="pair7">
@@ -1193,6 +1271,21 @@ export default function Case({ app, row, initial, tab, online }: Props) {
           none
         ))}
       {index === 4 && (r ? <Transactions run={r} aid={aid} /> : none)}
+      {[5, 6, 7, 8].includes(index) && (
+        <Desk
+          key={index}
+          apps={[app]}
+          start={
+            index === 5
+              ? "Family"
+              : index === 6
+                ? "Survey"
+                : index === 7
+                  ? "Inspection"
+                  : "Reports"
+          }
+        />
+      )}
       {index === 5 &&
         (m?.family.length ? (
           <section className="card7">

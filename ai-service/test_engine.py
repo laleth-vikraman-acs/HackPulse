@@ -8,6 +8,15 @@ import restoration as rs
 from fields import extract,reconcile
 
 class Local(TestCase):
+    def test_prints(self):
+        page=np.full((500,400),245,np.uint8)
+        page[100:120,50:350]=40
+        page[200:230,60:250]=30
+        x=e.fingerprint(page)
+        self.assertEqual(x,e.fingerprint(page.copy()))
+        y=e.fingerprint(e.cv2.resize(page,(800,1000)))
+        self.assertLess(sum(a!=b for a,b in zip(x["phash"],y["phash"])),10)
+
     def read(self,file,page=1,lang="tam+eng"):
         return e.process((Path(".data/fixtures")/file).read_bytes(),page,"application/pdf" if file.endswith(".pdf") else "image/png",lang)
     def test_digital_multi(self):

@@ -4,7 +4,10 @@ import { createServer } from "node:http";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-const port = 3175,
+const land = process.argv.includes("--land");
+const probe = process.argv.includes("--performance");
+const riskSuite = land || probe || process.argv.includes("--department");
+const port = riskSuite ? 3177 : 3175,
   hostname = "127.0.0.1",
   baseURL = "http://" + hostname + ":" + port;
 Object.assign(process.env, {
@@ -12,6 +15,7 @@ Object.assign(process.env, {
   OPENAI_API_KEY: "",
   AI_DEVICE: "cpu",
   TEST_BUILD: "1",
+  RISK_TEST: riskSuite ? "1" : "0",
   DB_FILE: join(mkdtempSync(join(tmpdir(), "ent-")), "qa.sqlite"),
   OTP_PROVIDER: "development",
   DEV_MOBILES: "9000000001,9000000002",
@@ -38,7 +42,7 @@ server.on("upgrade", app.getUpgradeHandler());
 await new Promise((resolve) => server.listen(port, hostname, resolve));
 try {
   const { suite } = await import(
-    process.argv.includes("--department")
+    riskSuite
       ? "./department.mjs"
       : process.argv.includes("--citizen")
         ? "./citizen.mjs"
@@ -48,7 +52,15 @@ try {
             ? "./requests.mjs"
             : "./check.mjs"
   );
-  await suite(baseURL, password);
+  await suite(
+    baseURL,
+    password,
+    land
+      ? (await import("./phase9.mjs")).seed
+      : probe
+        ? (await import("./perf.mjs")).seed
+        : null,
+  );
 } catch (e) {
   console.error(e);
   process.exitCode = 1;

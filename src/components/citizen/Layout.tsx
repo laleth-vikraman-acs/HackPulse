@@ -184,40 +184,42 @@ function Finder({ data }: { data: Data }) {
     set("");
     filter("");
   };
-  const groups = [
-    data.properties.map((p) => [
-      p.name + " · " + p.survey,
-      propURL(p),
-      p.location,
-    ]),
-    data.apps.map((a) => [
-      a.ref + " " + service(a.service, ta),
-      path + "applications/" + a.id,
-      [
-        service(a.service, !ta),
-        a.place?.survey,
-        a.place?.village,
-        data.properties.find((p) => p.id === a.place?.id)?.name,
-      ].join(" "),
-    ]),
-    data.docs.map((d) => [
-      d.name,
-      path + "documents?doc=" + d.id,
-      labels[d.kind] || d.kind,
-    ]),
-    data.reports.map((r) => {
-      const a = data.apps.find((a) => a.id === r.aid)!;
-      return [
-        a.ref + " " + service(a.service, ta),
-        path + "reports?aid=" + r.aid,
-        words.REPORT_READY,
-      ];
-    }),
-  ].map((list) =>
-    list
-      .filter((v) => [v[0], v[2]].join(" ").toLowerCase().includes(term))
-      .slice(0, 6),
-  );
+  const groups = !term
+    ? []
+    : [
+        data.properties.map((p) => [
+          p.name + " · " + p.survey,
+          propURL(p),
+          p.location,
+        ]),
+        data.apps.map((a) => [
+          a.ref + " " + service(a.service, ta),
+          path + "applications/" + a.id,
+          [
+            service(a.service, !ta),
+            a.place?.survey,
+            a.place?.village,
+            data.properties.find((p) => p.id === a.place?.id)?.name,
+          ].join(" "),
+        ]),
+        data.docs.map((d) => [
+          d.name,
+          path + "documents?doc=" + d.id,
+          labels[d.kind] || d.kind,
+        ]),
+        data.reports.map((r) => {
+          const a = data.apps.find((a) => a.id === r.aid)!;
+          return [
+            a.ref + " " + service(a.service, ta),
+            path + "reports?aid=" + r.aid,
+            words.REPORT_READY,
+          ];
+        }),
+      ].map((list) =>
+        list
+          .filter((v) => [v[0], v[2]].join(" ").toLowerCase().includes(term))
+          .slice(0, 6),
+      );
   return (
     <div
       className="finder6"
@@ -301,11 +303,17 @@ export default function CitizenLayout({
     set(initial);
   }
   useEffect(() => {
-    let alive = true;
+    let alive = true,
+      pending = false;
+    const ctrl = new AbortController();
     const check = async () => {
-      if (document.hidden) return;
+      if (document.hidden || pending) return;
+      pending = true;
       try {
-        const r = await fetch("/api/citizen", { cache: "no-store" });
+        const r = await fetch("/api/citizen", {
+          cache: "no-store",
+          signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(12000)]),
+        });
         if (r.status === 401) return location.replace(path + "login");
         if (!r.ok) return;
         const n = await r.json();
@@ -325,12 +333,16 @@ export default function CitizenLayout({
             ))
         )
           router.refresh();
-      } catch {}
+      } catch {
+      } finally {
+        pending = false;
+      }
     };
     const timer = setInterval(check, 30000);
     window.addEventListener("focus", check);
     return () => {
       alive = false;
+      ctrl.abort();
       clearInterval(timer);
       window.removeEventListener("focus", check);
     };
@@ -370,6 +382,7 @@ export default function CitizenLayout({
     const Icon = icons[i];
     return (
       <Link
+        prefetch={false}
         key={i}
         aria-current={section === routes[i] ? "page" : undefined}
         title={label(i)}
@@ -476,6 +489,7 @@ export default function CitizenLayout({
             const I = icons[i];
             return (
               <Link
+                prefetch={false}
                 key={i}
                 aria-current={section === routes[i] ? "page" : undefined}
                 href={path + routes[i]}

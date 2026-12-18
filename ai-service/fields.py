@@ -20,6 +20,7 @@ TYPES = {
  "other":"affidavit|declaration|உறுதிமொழி"
 }
 LABELS = {
+ "schedule":"property schedule|schedule reference|சொத்து அட்டவணை","state":"state|மாநிலம்",
  "survey":"survey number|survey no|survey|s.no|புல எண்|சர்வே எண்|புலஎண்",
  "sub":"subdivision|sub division|subdivision number|உட்பிரிவு|உட்பிரிவு எண்",
  "previousSurvey":"previous survey number|old survey number|பழைய புல எண்",

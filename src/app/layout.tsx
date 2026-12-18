@@ -9,6 +9,8 @@ import "./requests.css";
 import "./ai.css";
 import "./citizen.css";
 import "./department.css";
+import "./risk.css";
+import "./land9.css";
 import { Language } from "@/components/shared";
 export const metadata = {
   title: { default: brand, template: "%s | " + brand },

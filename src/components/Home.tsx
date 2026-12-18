@@ -12,7 +12,13 @@ import { Services } from "@/components/Services";
 import { citizenPath, type Service } from "@/config/services";
 const links = ["about", "help", "privacy", "access"] as const;
 type Panel = (typeof links)[number] | "steps" | Service;
-export default function Home({ user }: { user: Account | null }) {
+export default function Home({
+  user,
+  demo,
+}: {
+  demo?: boolean;
+  user: Account | null;
+}) {
   const router = useRouter();
   const [panel, set] = useState<Panel | null>(null);
   const { t } = useLanguage();
@@ -26,6 +32,14 @@ export default function Home({ user }: { user: Account | null }) {
   return (
     <>
       <Header />
+      {demo && (
+        <Link
+          href="/demo"
+          className="block bg-teal-800 py-2 text-center text-sm font-semibold text-white"
+        >
+          {t("Explore the 3-minute demo", "3 நிமிட செயல்விளக்கம்")} ↗
+        </Link>
+      )}
       <main>
         <Hero open={() => set("steps")} />
         {user ? (

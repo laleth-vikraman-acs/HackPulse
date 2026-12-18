@@ -1,5 +1,11 @@
+import { consult } from "@/lib/investigation/copilot";
 import { current } from "@/lib/session";
-import { department, detail, command } from "@/lib/investigation/office";
+import {
+  department,
+  detail,
+  command,
+  caseStamp,
+} from "@/lib/investigation/office";
 const reply = (value: unknown, status = 200) =>
   Response.json(value, {
     status,
@@ -10,11 +16,21 @@ export async function GET(req: Request) {
   if (!u || u.role !== "department") return reply({}, u ? 403 : 401);
   const p = new URL(req.url).searchParams;
   try {
-    return reply(
-      p.has("aid")
-        ? detail(u, p.get("aid")!, Number(p.get("version")))
-        : department(u),
-    );
+    if (p.has("since") && p.get("since") === caseStamp(u, p.get("aid") || ""))
+      return new Response(null, {
+        status: 204,
+        headers: { "Cache-Control": "private, no-store" },
+      });
+    if (p.has("tool")) return reply(consult(u, p));
+    if (p.has("aid"))
+      return reply(detail(u, p.get("aid")!, Number(p.get("version"))));
+    const data = department(u);
+    if (req.headers.get("x-queue-revision") === data.revision)
+      return new Response(null, {
+        status: 204,
+        headers: { "Cache-Control": "private, no-store" },
+      });
+    return reply(data);
   } catch {
     return reply({}, 404);
   }

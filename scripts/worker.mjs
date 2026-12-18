@@ -199,6 +199,14 @@ const loop = setInterval(() => {
     idle = now;
     send({ ping: true });
   }
+  if (
+    !once &&
+    !one(
+      "SELECT 1 FROM processing WHERE state='QUEUED' UNION ALL SELECT 1 FROM processing WHERE lease IS NOT NULL AND updated<? LIMIT 1",
+      now - 20000,
+    )
+  )
+    return;
   current = transaction(() => {
     run(
       "UPDATE processing SET lease=NULL,state=CASE WHEN attempt>=3 THEN 'FAILED' ELSE 'QUEUED' END WHERE lease IS NOT NULL AND updated<?",

@@ -652,3 +652,9 @@ html:lang(ta) .copy small {
     transform: none;
   }
 }
+
+@media (prefers-reduced-motion:no-preference){
+ #services .card { transition: transform .2s, box-shadow .2s, border-color .2s }
+ @media (hover:hover){#services .card:hover{transform:translateY(-5px)}}
+ #services .card:active{transform:scale(.98)}
+}

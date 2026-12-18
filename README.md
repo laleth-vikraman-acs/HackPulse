@@ -1,6 +1,8 @@
 
 ## Team Name : HackPulse
 
+The [Phase 8 workflow and engineering report](PHASE8.md) covers the Risk & Conflict Centre, scoring configuration, privacy limits, demonstrations and test results. Run `npm run test:department` for the department workflow on isolated port 3177.
+
 See the [Phase 7 engineering report](PHASE7.md) for the investigation workflow, configuration and verification. Run `npm run dev:ai` to start the portal and both local workers after setup.
 
 ## Team Members

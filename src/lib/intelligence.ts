@@ -102,6 +102,8 @@ export const types: Record<string, string> = {
   other: "Other|பிற",
 };
 export const fieldNames: Record<string, string> = {
+  schedule: "Property schedule|சொத்து அட்டவணை",
+  state: "State|மாநிலம்",
   survey: "Survey number|புல எண்",
   sub: "Subdivision|உட்பிரிவு",
   previousSurvey: "Previous survey|பழைய புல எண்",
@@ -221,7 +223,8 @@ export function difference(a: Record5, b: Record5) {
     if (
       unique(a, key) !== unique(b, key) ||
       [a, b].some((d) => rows(d).some((r) => r.key === key) && !unique(d, key))
-    ) return null;
+    )
+      return null;
   if (
     [a, b].some((d) =>
       d.pages.some((p) =>

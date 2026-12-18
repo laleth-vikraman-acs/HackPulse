@@ -1,3 +1,4 @@
+import { history8, related } from "./store8";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { one, run, transaction } from "../db";
@@ -21,43 +22,73 @@ import { hash } from "./rules";
 
 export function department(user: Account) {
   if (user.role !== "department") throw Error();
-  const cases = listing(user).map((a) => {
-    const f = one(
-      `SELECT q.reviewer,i.id,i.state,i.stage,i.updated,i.version,
+
+  const rows = all(
+    `SELECT q.aid,a.uid,r.rid,r.version riskVersion,r.summary,q.reviewer,i.id,i.state,i.stage,i.updated,i.version,
 (SELECT max(CASE priority WHEN 'URGENT' THEN 3 WHEN 'HIGH' THEN 2 ELSE 1 END) FROM information_requests ir WHERE ir.aid=q.aid AND NOT EXISTS(SELECT 1 FROM information_responses WHERE question=ir.id)) urgency,
 (SELECT count(*) FROM information_requests ir WHERE ir.aid=q.aid AND NOT EXISTS(SELECT 1 FROM information_responses WHERE question=ir.id)) pending,
-EXISTS(SELECT 1 FROM officer_actions WHERE aid=q.aid AND decision='INSPECTION') inspection,
+(EXISTS(SELECT 1 FROM land_visits WHERE aid=q.aid) OR EXISTS(SELECT 1 FROM officer_actions WHERE aid=q.aid AND decision='INSPECTION')) inspection,
 EXISTS(SELECT 1 FROM notifications n JOIN department_profiles d ON n.uid=d.uid WHERE n.aid=q.aid AND d.login=? AND n.seen=0) unread,
 EXISTS(SELECT 1 FROM investigations WHERE aid=q.aid AND stage='report' AND state NOT IN ('FAILED','CANCELLED','RUNNING','VALIDATING')) draft
-FROM review_queue q LEFT JOIN investigations i ON i.aid=q.aid WHERE q.aid=? ORDER BY i.version DESC LIMIT 1`,
+
+ FROM review_queue q JOIN applications a ON a.id=q.aid
+ LEFT JOIN investigations i ON i.id=(SELECT id FROM investigations WHERE aid=q.aid ORDER BY version DESC LIMIT 1)
+ LEFT JOIN risk_assessments r ON r.rid=(SELECT rid FROM risk_assessments WHERE aid=q.aid ORDER BY version DESC LIMIT 1)
+ WHERE a.submitted IS NOT NULL AND (q.reviewer IS NULL OR q.reviewer=?)`,
+    user.reference,
+    user.reference,
+  );
+  const byCase = new Map(rows.map((r) => [r.aid, r]));
+  const resolved = new Set(
+    all(
+      `SELECT o.aid,o.subject FROM officer_actions o JOIN review_queue q ON q.aid=o.aid
+ WHERE (q.reviewer IS NULL OR q.reviewer=?) AND o.decision IN ('DISMISSED','CONFIRMED','RESOLVED')
+ AND o.seq=(SELECT max(seq) FROM officer_actions WHERE aid=o.aid AND subject=o.subject)`,
       user.reference,
-      a.id,
-    )!;
-    const state = String(f.state || "NOT_STARTED"),
-      attention =
-        !!a.responses ||
-        ["WAITING_FOR_APPROVAL", "PARTIALLY_COMPLETED", "FAILED"].includes(
-          state,
-        );
-    return {
-      ...a,
-      reviewer: String(f.reviewer || ""),
-      state,
-      stage: String(f.stage || ""),
-      latest: Math.max(a.updated, Number(f.updated)),
-      pending: Number(f.pending),
-      inspection: !!f.inspection,
-      unread: !!f.unread,
-      draft: !!f.draft,
-      attention,
-      priority:
-        f.urgency === 3
-          ? "URGENT"
-          : attention || f.urgency === 2
-            ? "HIGH"
-            : "NORMAL",
-    };
-  });
+    ).map((r) => JSON.stringify([r.aid, r.subject])),
+  );
+  const cases = listing(user)
+    .filter((a) => byCase.has(a.id))
+    .map((a) => {
+      const f = byCase.get(a.id)!;
+      const latestRisk = f.summary
+        ? {
+            ...(unpack(Number(f.uid), f.summary) as ReturnType<
+              typeof history8
+            >[number]),
+            rid: String(f.rid),
+            version: Number(f.riskVersion),
+          }
+        : null;
+      const waiting = latestRisk?.open.some(
+        (id) => !resolved.has(JSON.stringify([a.id, id])),
+      );
+      const state = String(f.state || "NOT_STARTED"),
+        attention =
+          !!a.responses ||
+          ["WAITING_FOR_APPROVAL", "PARTIALLY_COMPLETED", "FAILED"].includes(
+            state,
+          );
+      return {
+        ...a,
+        risk: latestRisk ? { ...latestRisk, waiting: !!waiting } : null,
+        reviewer: String(f.reviewer || ""),
+        state,
+        stage: String(f.stage || ""),
+        latest: Math.max(a.updated, Number(f.updated)),
+        pending: Number(f.pending),
+        inspection: !!f.inspection,
+        unread: !!f.unread,
+        draft: !!f.draft,
+        attention,
+        priority:
+          f.urgency === 3
+            ? "URGENT"
+            : attention || f.urgency === 2
+              ? "HIGH"
+              : "NORMAL",
+      };
+    });
   const logs = all(
     `SELECT a.ref,a.id aid,l.at,l.summary,l.outcome FROM investigation_log l JOIN investigations i ON l.rid=i.id JOIN applications a ON a.id=i.aid JOIN review_queue q ON q.aid=a.id WHERE q.reviewer=? UNION ALL SELECT a.ref,a.id,e.at,e.event,'' FROM application_events e JOIN applications a ON a.id=e.aid JOIN review_queue q ON q.aid=a.id WHERE (q.reviewer=? OR q.reviewer IS NULL) AND e.event IN ('UNDER_REVIEW','SUBMITTED','RESPONDED','MORE_INFORMATION_REQUIRED','ACCEPTED','REPORT_READY') ORDER BY at DESC LIMIT 40`,
     user.reference,
@@ -69,19 +100,57 @@ FROM review_queue q LEFT JOIN investigations i ON i.aid=q.aid WHERE q.aid=? ORDE
     summary: String(l.summary),
     state: String(l.outcome),
   }));
-  return {
+  const day = 86400000,
+    offset = 19800000;
+  const first =
+    Math.floor((Date.now() + offset) / day) * day - offset - 6 * day;
+  const signoffs = all(
+    `SELECT l.at FROM investigation_log l JOIN investigations i ON i.id=l.rid JOIN review_queue q ON q.aid=i.aid WHERE q.reviewer=? AND l.tool='officer_control' AND l.outcome='COMPLETED' AND l.at>=?`,
+    user.reference,
+    first,
+  );
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const at = first + i * day,
+      fits = (n: number) => n >= at && n < at + day;
+    return {
+      at,
+      submitted: cases.filter((r) => fits(r.submitted)).length,
+      closed: signoffs.filter((l) => fits(Number(l.at))).length,
+    };
+  });
+  const summary = {
+    week,
     cases,
     logs,
     online:
       Date.now() - Number(one("SELECT at FROM investigation_worker")?.at) <
       30000,
   };
+  return { ...summary, revision: hash([user.reference, summary]) };
+}
+export function caseStamp(user: Account, aid: string) {
+  if (user.role !== "department") throw Error();
+  const value = one(
+    `SELECT a.updated,a.status,q.reviewer,
+ (SELECT max(seq) FROM officer_actions WHERE aid=a.id) action,
+ (SELECT max(rowid) FROM application_events WHERE aid=a.id) event,
+ (SELECT max(rowid) FROM information_requests WHERE aid=a.id) question,
+ (SELECT at FROM investigation_changes WHERE aid=a.id) change,
+ i.version,i.updated stamp,i.stage,i.state,i.steps FROM applications a JOIN review_queue q ON q.aid=a.id
+ LEFT JOIN investigations i ON i.id=(SELECT id FROM investigations WHERE aid=a.id ORDER BY version DESC LIMIT 1)
+ WHERE a.id=? AND a.submitted IS NOT NULL AND (q.reviewer IS NULL OR q.reviewer=?)`,
+    aid,
+    user.reference,
+  );
+  if (!value) throw Error();
+  return hash(value);
 }
 export function detail(user: Account, aid: string, version = 0) {
   if (user.role !== "department") throw Error();
   const a = authorized(user, aid);
   if (!a) throw Error();
-  const uid = Number(a.uid),
+  const stamp = caseStamp(user, aid),
+    uid = Number(a.uid),
     versions = all(
       "SELECT version,state,created FROM investigations WHERE aid=? ORDER BY version DESC",
       aid,
@@ -108,6 +177,7 @@ export function detail(user: Account, aid: string, version = 0) {
         ),
       } as Run7)
     : null;
+  if (current?.memory.risk) current.memory.risk.cache = [];
   const history = actions(aid, uid);
   const checked = current?.memory.findings.every((f) =>
     ["CONFIRMED", "RESOLVED", "DISMISSED"].includes(
@@ -141,6 +211,15 @@ export function detail(user: Account, aid: string, version = 0) {
     !stale &&
     current.memory.draft &&
     checked &&
+    (!current.memory.risk ||
+      current.memory.risk.claims.every(
+        (c) =>
+          !c.points ||
+          c.suppressed ||
+          ["CONFIRMED", "DISMISSED", "RESOLVED"].includes(
+            history.find((a) => a.subject === c.id)?.decision || "",
+          ),
+      )) &&
     info.questions.every((q) => q.accepted) &&
     !one("SELECT aid FROM investigation_changes WHERE aid=?", aid) &&
     current.version === versions[0].version &&
@@ -151,6 +230,7 @@ export function detail(user: Account, aid: string, version = 0) {
     ].includes(current.state)
   );
   return {
+    stamp,
     current: current
       ? {
           id: current.id,
@@ -169,6 +249,8 @@ export function detail(user: Account, aid: string, version = 0) {
       : null,
     versions,
     history,
+    assessments: history8(aid, uid),
+    related: current ? related(current.id, user.reference) : [],
     info,
     ready,
     missing,
@@ -195,6 +277,8 @@ const schema = z.object({
     "check",
     "finish",
     "inspect",
+    "riskReview",
+    "riskRequest",
   ]),
   rid: z.uuid().or(z.literal("")).default(""),
   subject: z.string().max(200).default(""),
@@ -308,7 +392,59 @@ export function command(user: Account, input: unknown) {
       ["PAUSED", "CANCELLED", "FAILED", "COMPLETED"].includes(state)
     )
       throw Error();
-    else if (action === "draft" && value && m.draft) {
+    else if (action === "riskReview" && m.risk && reason) {
+      const risk = m.risk;
+      const allowed = risk.claims.some((c) => c.id === subject)
+        ? [
+            "CONFIRMED",
+            "DISMISSED",
+            "NEEDS_RECHECK",
+            "RESOLVED",
+            "REFERRED_TO_SPECIALIST",
+            "INSPECTION",
+          ]
+        : risk.pairs.some((p) => "copy-" + p.id === subject)
+          ? ["CONFIRMED", "DISMISSED", "NEEDS_RECHECK"]
+          : risk.pairs.some((p) => "parcel-" + p.id === subject) ||
+              related(rid, user.reference).some((r) => r.token === subject)
+            ? ["MATCHED", "REJECTED"]
+            : [];
+      if (!allowed.includes(value)) throw Error();
+      record(value, "");
+      return;
+    } else if (
+      action === "riskRequest" &&
+      m.risk &&
+      reason &&
+      ["EC", "FMB", "sale"].includes(value)
+    ) {
+      const id = randomUUID();
+      if (
+        Number(
+          one(
+            "SELECT count(*) n FROM information_requests WHERE aid=? AND category=?",
+            aid,
+            value,
+          )?.n,
+        ) >= limits.requests
+      )
+        throw Error();
+      reviewChange(user, {
+        action: "request",
+        id,
+        aid,
+        kind: "additional",
+        category: value,
+        reason:
+          "Additional details are needed to clarify the submitted records. / சமர்ப்பித்த பதிவுகளுக்கு கூடுதல் விவரங்கள் தேவை.",
+        instructions:
+          "Please share the available record or explain an alternative. / கிடைக்கும் பதிவை பகிரவும் அல்லது மாற்று ஆதாரத்தை விளக்கவும்.",
+        priority: x.priority,
+        deadline: "",
+      });
+      record("EVIDENCE_REQUESTED", value, "request-" + id);
+      next = "WAITING_FOR_EVIDENCE";
+    } else if (action === "draft" && value && m.draft) {
       record("EDITED");
       return;
     } else {

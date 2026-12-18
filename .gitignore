@@ -8,6 +8,7 @@ next-env.d.ts
 !.env.example
 .data/
 .next-test/
+.next-risk/
 *.sqlite*
 
 .next-demo/
@@ -19,3 +20,5 @@ __pycache__/
 *.pt
 *.pth
 *.traineddata
+
+.next-video/

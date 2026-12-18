@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 import sharp from "sharp";
 import { current } from "@/lib/session";
 import { owner } from "@/lib/properties";
-import { authorized, original, library } from "@/lib/applications";
+import { authorized, original } from "@/lib/applications";
 import { one, run, transaction } from "@/lib/db";
 import { all, latest, queue, pack, unpack, source } from "@/lib/jobs";
 import {
@@ -28,28 +28,14 @@ const fail = (status = 403) =>
   Response.json({ error: "unavailable" }, { status });
 const json = (data: unknown) =>
   Response.json(data, { headers: { "Cache-Control": "private, no-store" } });
-function access(user: Account, scope: string) {
-  if (scope === "vault") {
-    const uid = owner(user);
-    return {
-      uid,
-      actor: uid,
-      assigned: false,
-      docs: library(uid, "").map((d) => ({
-        id: d.id,
-        name: d.name,
-        kind: d.kind,
-        total: d.quality.pages || 1,
-        state: latest(uid, d.id)?.state || "NEW",
-      })),
-    };
-  }
-  const prop = scope.startsWith("p:"),
+function access(user: Account, scope: string, previewId?: string) {
+  const vault = scope === "vault",
+    prop = scope.startsWith("p:"),
     id = prop ? scope.slice(2) : scope;
-  if (!z.uuid().safeParse(id).success) throw Error();
-  const app = prop ? null : authorized(user, id);
-  if (!prop && !app) throw Error("missing");
-  const uid = prop ? owner(user) : Number(app!.uid);
+  if (!vault && !z.uuid().safeParse(id).success) throw Error();
+  const app = vault || prop ? null : authorized(user, id);
+  if (!vault && !prop && !app) throw Error("missing");
+  const uid = app ? Number(app.uid) : owner(user);
   const actor =
     user.role === "citizen"
       ? uid
@@ -59,23 +45,34 @@ function access(user: Account, scope: string) {
             user.reference,
           )?.uid,
         );
-  const ids = prop
-    ? all(
-        "SELECT id,kind FROM property_documents WHERE uid=? AND pid=? AND active=1",
-        uid,
-        id,
-      )
-    : all("SELECT doc id,kind FROM application_documents WHERE aid=?", id);
-  const docs = Array.from(new Set(ids.map((d) => String(d.id)))).map((doc) => {
-    const s = source(uid, doc)!;
-    return {
-      id: doc,
-      name: String(s.name),
-      kind: String(ids.find((d) => d.id === doc)?.kind),
-      total: JSON.parse(String(s.quality))?.pages || 1,
-      state: latest(uid, doc)?.state || "NEW",
-    };
-  });
+  // Scope is enforced in SQL before any source bytes are opened.
+  const allowed = vault
+    ? "SELECT id,kind FROM evidence WHERE uid=? UNION ALL SELECT id,kind FROM property_documents WHERE active=1 AND uid=?"
+    : prop
+      ? "SELECT id,kind FROM property_documents WHERE active=1 AND uid=? AND pid=?"
+      : "SELECT doc id,kind FROM application_documents WHERE aid=? GROUP BY doc";
+  const args = vault ? [uid, uid] : prop ? [uid, id] : [id];
+  const docs = all(
+    `WITH permitted AS (${allowed})
+ SELECT p.id,p.kind,coalesce(e.name,d.filename,d.kind) name,
+ coalesce(json_extract(e.quality,'$.pages'), json_extract(d.quality,'$.pages'),1) pages,
+ (SELECT state FROM processing WHERE uid=? AND doc=p.id ORDER BY updated DESC,rowid DESC LIMIT 1) state
+ FROM permitted p LEFT JOIN evidence e ON e.id=p.id AND e.uid=?
+ LEFT JOIN property_documents d ON d.id=p.id AND d.uid=?
+ WHERE (e.id IS NOT NULL OR d.id IS NOT NULL)${previewId === undefined ? "" : " AND p.id=?"}
+ ORDER BY coalesce(e.created,d.created) DESC`,
+    ...args,
+    uid,
+    uid,
+    uid,
+    ...(previewId === undefined ? [] : [previewId]),
+  ).map((row) => ({
+    id: String(row.id),
+    name: String(row.name),
+    kind: String(row.kind),
+    total: Number(row.pages) || 1,
+    state: String(row.state || "NEW"),
+  }));
   return {
     uid,
     actor,
@@ -138,6 +135,23 @@ function health() {
     external: !!process.env.OPENAI_API_KEY,
   };
 }
+// Authorization is checked before each lookup. Never cache downloads or enhanced evidence.
+const previews = new Map<string, { until: number; render: Promise<Buffer> }>();
+function preview(key: string, load: () => Promise<Buffer>) {
+  const hit = previews.get(key);
+  if (hit && hit.until > Date.now()) return hit.render;
+  if (previews.size >= 8) previews.delete(previews.keys().next().value!);
+  const render = load();
+  const forget = () => {
+    if (previews.get(key)?.render === render) previews.delete(key);
+  };
+  previews.set(key, { render, until: Date.now() + 30000 });
+  render.then((bytes) => {
+    if (bytes.length > 1500000) forget();
+  }, forget);
+  setTimeout(forget, 30000).unref();
+  return render;
+}
 export async function GET(req: Request) {
   const user = await current();
   if (!user) return fail(401);
@@ -149,7 +163,7 @@ export async function GET(req: Request) {
       ? json(health())
       : fail();
   try {
-    const ctx = access(user, scope),
+    const ctx = access(user, scope, id),
       d = ctx.docs.find((d) => d.id === id);
     if (!d) return fail(404);
     const page = Number(q.get("page"));
@@ -167,13 +181,33 @@ export async function GET(req: Request) {
       bytes = Buffer.from(unpack(uid, row.image), "base64");
       mime = "image/png";
     } else {
-      const src = original(uid, id);
-      bytes = src.bytes;
-      mime = src.mime;
+      const meta = source(uid, id)!;
+      mime = String(meta.mime);
       if (!q.has("download") && mime === "application/pdf") {
-        if (!rate("pdf" + uid, 75)) return fail(429);
-        bytes = Buffer.from((await pdfPages(bytes, true, page))[0], "base64");
+        const key = JSON.stringify([
+          ctx.actor,
+          uid,
+          scope,
+          id,
+          meta.hash,
+          page,
+        ]);
+        if (!previews.has(key) && !rate("pdf" + uid, 75)) return fail(429);
+        bytes = await preview(key, async () =>
+          Buffer.from(
+            (await pdfPages(original(uid, id).bytes, true, page))[0],
+            "base64",
+          ),
+        );
         mime = "image/jpeg";
+      } else bytes = original(uid, id).bytes;
+      if (q.has("thumb") && !q.has("download")) {
+        bytes = await sharp(bytes)
+          .rotate()
+          .resize(80, 100, { fit: "inside", withoutEnlargement: true })
+          .webp({ quality: 72 })
+          .toBuffer();
+        mime = "image/webp";
       }
     }
     return new Response(new Uint8Array(bytes), {

@@ -1,4 +1,7 @@
 "use client";
+import dynamic from "next/dynamic";
+const Kin = dynamic(() => import("../land9/Kin"), { ssr: false });
+const Desk = dynamic(() => import("../land9/Desk"), { ssr: false });
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -403,9 +406,53 @@ function Inbox() {
     { t, ta } = useLanguage(),
     [only, toggle] = useState(false),
     [kind, choose] = useState("");
-  const list = data.notices.filter(
-    (n) => (!only || !n.seen) && (!kind || n.event === kind),
-  );
+
+  const [page, go] = useState(0),
+    [batch, put] = useState<{
+      url: string;
+      source: Data["notices"];
+      rows: Data["notices"];
+    } | null>(null);
+  const url =
+    page || kind || only
+      ? "/api/citizen?inbox=" +
+        page +
+        "&kind=" +
+        encodeURIComponent(kind) +
+        (only ? "&only" : "")
+      : "";
+  const [error, fail] = useState("");
+  useEffect(() => {
+    if (!url) return;
+    const ctrl = new AbortController();
+    fetch(url, {
+      signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(15000)]),
+    })
+      .then((r) => {
+        if (!r.ok) throw Error();
+        return r.json();
+      })
+      .then((rows) => {
+        if (!ctrl.signal.aborted) {
+          put({ url, source: data.notices, rows });
+          fail("");
+        }
+      })
+      .catch(() => {
+        if (!ctrl.signal.aborted) fail(url);
+      });
+    return () => ctrl.abort();
+  }, [url, data.notices]);
+  const list = !url
+    ? data.notices
+    : batch?.url === url && batch.source === data.notices
+      ? batch.rows
+      : [];
+  const loading =
+    url &&
+    error !== url &&
+    (batch?.url !== url || batch.source !== data.notices);
+
   return (
     <section className="box6">
       <div className="between6">
@@ -422,16 +469,22 @@ function Inbox() {
           <input
             type="checkbox"
             checked={only}
-            onChange={() => toggle(!only)}
+            onChange={() => {
+              go(0);
+              toggle(!only);
+            }}
           />{" "}
           {t("Unread only", "படிக்காதவை")}
         </label>
         <select
           aria-label={t("Filter", "வடிகட்டி")}
-          onChange={(e) => choose(e.target.value)}
+          onChange={(e) => {
+            go(0);
+            choose(e.target.value);
+          }}
         >
           <option value="">{t("All updates", "அனைத்தும்")}</option>
-          {Array.from(new Set(data.notices.map((n) => n.event))).map((k) => (
+          {data.noticeKinds.map((k) => (
             <option key={k} value={k}>
               {tr(words[k] || k, ta)}
             </option>
@@ -464,7 +517,21 @@ function Inbox() {
           )}
         </div>
       ))}
-      {!list.length && <p>{t("No updates here.", "புதிய தகவல் இல்லை.")}</p>}
+      {page > 0 && (
+        <button onClick={() => go(page - 1)}>{t("Previous", "முந்தைய")}</button>
+      )}
+      {list.length === 25 && (
+        <button onClick={() => go(page + 1)}>{t("Next", "அடுத்து")}</button>
+      )}
+      {loading ? (
+        <progress />
+      ) : url && url === error ? (
+        <p role="alert">
+          {t("Unable to load notifications", "அறிவிப்புகளை ஏற்ற முடியவில்லை")}
+        </p>
+      ) : (
+        !list.length && <p>{t("No updates here.", "புதிய தகவல் இல்லை.")}</p>
+      )}
     </section>
   );
 }
@@ -611,6 +678,24 @@ function Settings({ query }: { query: Query }) {
               "வெளிப்புற AI கேள்விகளுக்கு அனுமதி",
             )}
           </label>
+          <label>
+            <input
+              type="checkbox"
+              name="investigationAI"
+              checked={prefs.investigationAI}
+              onChange={() => save({ investigationAI: !prefs.investigationAI })}
+            />{" "}
+            {t(
+              "Allow department officers to use OpenAI for case planning and private draft summaries",
+              "ஆய்வுத் திட்டம் மற்றும் தனிப்பட்ட வரைவு சுருக்கத்திற்கு அலுவலர்கள் OpenAI பயன்படுத்த அனுமதிக்கவும்",
+            )}
+          </label>
+          <p>
+            {t(
+              "For submitted applications, officers can share service, document and finding categories, severity, counts and evidence availability. Names, field values, text and images stay local for this feature.",
+              "சமர்ப்பித்த விண்ணப்பங்களின் சேவை, ஆவண வகை, கண்டறிந்த சிக்கல் வகை, தீவிரம், எண்ணிக்கை மற்றும் ஆதார இருப்பு விவரம் மட்டும் பகிரப்படும். பெயர், பதிவுகள், உரை, படங்கள் பகிரப்படாது.",
+            )}
+          </p>
           <p>
             {t(
               "Revocation blocks future sends. Previously shared data and submitted records remain.",
@@ -625,7 +710,7 @@ function Settings({ query }: { query: Query }) {
 function Family() {
   const { ta, t } = useLanguage(),
     {
-      data: { family, docs, properties, user },
+      data: { family, docs, properties, user, apps },
       act,
     } = useHub(),
     [person, set] = useState<Partial<Member>>();
@@ -647,6 +732,21 @@ function Family() {
           "நீங்கள் தெரிவித்த உறவுகள் மட்டுமே. வாரிசு உரிமை தீர்மானிக்கப்படாது. அழைப்பு அனுப்பப்படாது.",
         )}
       </p>
+      <Kin
+        rows={family}
+        edit={(p) => set(family.find((f) => f.id === p.id))}
+        remove={async (f) => {
+          if (
+            confirm(
+              t(
+                "Remove this member? Disconnect linked relatives first.",
+                "உறுப்பினரை நீக்கவா?",
+              ),
+            )
+          )
+            await act({ action: "family", member: { ...f, remove: true } });
+        }}
+      />
       {person && (
         <form
           className="box6 stack6"
@@ -659,6 +759,8 @@ function Family() {
                 member: {
                   id: person.id,
                   ...Object.fromEntries(new FormData(e.currentTarget)),
+                  parents: new FormData(e.currentTarget).getAll("parents"),
+                  partners: new FormData(e.currentTarget).getAll("partners"),
                 },
               })
             )
@@ -693,7 +795,16 @@ function Family() {
             ))}
             <label>
               {t("Property", "சொத்து")}
-              <select name="pid" defaultValue={person.pid}>
+              <select
+                name="pid"
+                defaultValue={person.pid}
+                onChange={(e) => {
+                  for (const v of e.currentTarget.form!.querySelectorAll<HTMLSelectElement>(
+                    "select[multiple]",
+                  ))
+                    v.selectedIndex = -1;
+                }}
+              >
                 <Properties />
               </select>
             </label>
@@ -702,6 +813,41 @@ function Family() {
               <select name="doc" defaultValue={person.doc}>
                 <Options docs={docs} />
               </select>
+            </label>
+            {(["parents", "partners"] as const).map((k) => (
+              <label key={k}>
+                {k === "parents"
+                  ? t("Parents · same property", "பெற்றோர்")
+                  : t("Spouses", "வாழ்க்கைத் துணை")}
+                <select name={k} multiple defaultValue={person[k]}>
+                  {family
+                    .filter(
+                      (p) =>
+                        p.id !== person.id &&
+                        !p.id.match(/^[a-f0-9-]{36}-[0-9]+$/),
+                    )
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} ·{" "}
+                        {properties.find((v) => v.id === p.pid)?.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            ))}
+            <label>
+              {t("Evidence status", "ஆதார நிலை")}
+              <select name="evidence" defaultValue={person.evidence}>
+                {["Reported", "Documented", "Disputed", "Unconfirmed"].map(
+                  (k) => (
+                    <option key={k}>{k}</option>
+                  ),
+                )}
+              </select>
+            </label>
+            <label>
+              {t("Objection", "ஆட்சேபனை")}
+              <input name="objection" defaultValue={person.objection} />
             </label>
           </div>
           <div className="row6">
@@ -712,6 +858,11 @@ function Family() {
           </div>
         </form>
       )}
+      <Desk
+        key={JSON.stringify(family)}
+        apps={apps.filter((a) => a.submitted)}
+        suggest={set}
+      />
       <section className="box6">
         <h2>
           <UsersRound />
@@ -852,6 +1003,12 @@ function Reports({ query }: { query: Query }) {
   return (
     <div className="box6 stack6">
       <h1>{t("Reports", "அறிக்கைகள்")}</h1>
+      {reports.length > 0 && (
+        <Desk
+          start="Reports"
+          apps={apps.filter((a) => reports.some((r) => r.aid === a.id))}
+        />
+      )}
       {!reports.length && (
         <p>
           {t(

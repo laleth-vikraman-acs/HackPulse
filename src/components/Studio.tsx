@@ -183,11 +183,19 @@ export default function Studio({
   id,
   dept,
   chat,
+  startPage = 1,
+  sourceJob,
+  reading = -1,
+  enhanced = false,
 }: {
   scope: string;
   id: string;
   dept: boolean;
   chat: boolean;
+  startPage?: number;
+  sourceJob?: string;
+  reading?: number;
+  enhanced?: boolean;
 }) {
   const { ta, t } = useLanguage(),
     w = (s: string) => word(s, ta),
@@ -195,8 +203,8 @@ export default function Studio({
   const [data, set] = useState<State>(),
     [ids, select] = useState([id]),
     [active, focus] = useState(id),
-    [page, go] = useState(1),
-    [mode, show] = useState(0),
+    [page, go] = useState(startPage),
+    [mode, show] = useState(enhanced ? 1 : 0),
     [tab, open] = useState(chat ? 4 : 0),
     [zoom, z] = useState(100),
     [turn, r] = useState(0),
@@ -207,7 +215,7 @@ export default function Studio({
     [dark, contrast] = useState(false),
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
-    [cite, highlight] = useState<Citation>(),
+    [manualCitation, highlight] = useState<Citation>(),
     [query, search] = useState(""),
     [question, type] = useState(""),
     [lang, language] = useState("tam+eng"),
@@ -220,11 +228,21 @@ export default function Studio({
   const api = "/api/intelligence";
   const doc = data?.records.find((d) => d.id === active),
     p = doc?.pages.find((v) => v.page === page),
+    linked =
+      doc && active === id && page === startPage && doc.job === sourceJob
+        ? p?.fields[reading]
+        : undefined,
+    cite =
+      manualCitation ||
+      (linked && (mode === 1) === (linked.method === "enhanced") && mode !== 2
+        ? linked
+        : undefined),
     working = data?.records.some((d) => !final.includes(d.state));
   async function request(action = "load", args: object = {}, selection = ids) {
     const n = ++seq.current;
     if (action !== "load") wait(true);
     const ctrl = new AbortController();
+    abort.current?.abort();
     abort.current = ctrl;
     try {
       const list = ["load", "clear"].includes(action)
@@ -243,7 +261,7 @@ export default function Studio({
           task,
           ...args,
         }),
-        signal: ctrl.signal,
+        signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(65000)]),
       });
       if (!res.ok) throw Error(res.status === 502 ? "provider" : "access");
       const next = await res.json();
@@ -255,21 +273,35 @@ export default function Studio({
     } catch (e) {
       if (!ctrl.signal.aborted && n === seq.current) fail((e as Error).message);
     } finally {
-      if (n === seq.current) wait(false);
+      if (n === seq.current) {
+        abort.current = null;
+        wait(false);
+      }
     }
   }
+  useEffect(() => () => abort.current?.abort(), []);
   useEffect(() => {
     if (busy) return;
-    const start = setTimeout(() => request(), 100);
-    const timer = setInterval(() => {
-      if (working && !busy && !document.hidden) void request();
-    }, 2200);
+    const timer = setTimeout(() => {
+      if (!document.hidden) void request();
+    }, 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ids]);
+  useEffect(() => {
+    if (busy) return;
+    const check = () => {
+      if (!abort.current && !document.hidden && (working || !data))
+        void request();
+    };
+    document.addEventListener("visibilitychange", check);
+    const timer = working ? setInterval(check, error ? 9000 : 2500) : undefined;
     return () => {
-      clearTimeout(start);
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ids, working, busy]);
+  }, [ids, working, busy, data, error]);
   const title = t("Nizha AI", "நிழா AI");
   const address =
     scope === "vault"
@@ -699,7 +731,8 @@ export default function Studio({
                 >
                   <Image
                     unoptimized
-                    src={url + n}
+                    src={n === page ? url + n : url + n + "&thumb"}
+                    loading="lazy"
                     width={35}
                     height={42}
                     alt=""
