@@ -29,7 +29,8 @@ export type Context7 = {
 export const modelPlan = z.strictObject({
   checks: z
     .array(z.enum(["ownership", "family", "survey", "discrepancy"]))
-    .max(4),
+    .max(4)
+    .refine((checks) => new Set(checks).size === checks.length),
   focus: z.enum([
     "references",
     "relationships",
@@ -62,7 +63,7 @@ export function plan(m: Memory, extra: Agent[] = []) {
   if (selected.size > 1 || m.files.length > 1 || /mismatch|பெயர்/.test(clues))
     selected.add("discrepancy");
   const list = (Object.keys(agents) as Agent[]).filter((k) => selected.has(k));
-  return [...list, "evidence", "recommend", "report"] as Agent[];
+  return [...list, "risk", "evidence", "recommend", "report"] as Agent[];
 }
 export function task(agent: Agent, files: File7[], prior: Task[]): Task {
   const deps =
@@ -72,7 +73,7 @@ export function task(agent: Agent, files: File7[], prior: Task[]): Task {
         ? ["master"]
         : agent === "document"
           ? ["plan"]
-          : agent === "discrepancy" || agent === "evidence"
+          : agent === "discrepancy" || agent === "risk" || agent === "evidence"
             ? prior
                 .filter((t) => !["master", "plan"].includes(t.agent))
                 .map((t) => t.agent)
@@ -282,6 +283,12 @@ export function execute(agent: Agent, m: Memory, c: Context7) {
       const fields = d.facts.filter((f) =>
         [
           ...transfer,
+          "year",
+          "sro",
+          "schedule",
+          "village",
+          "district",
+          "sub",
           "date",
           "number",
           "survey",
@@ -664,7 +671,16 @@ export function execute(agent: Agent, m: Memory, c: Context7) {
           f.why,
           f.next,
           c.actions.find((a) => a.subject === f.id)?.decision || "PENDING",
-          ...f.refs.map((r) => r.quote),
+          ...f.refs.map(
+            (r) =>
+              (r.doc
+                ? (docs.find((d) => d.id === r.doc)?.name || "Document") +
+                  " p." +
+                  r.page
+                : "Application") +
+              " · " +
+              r.quote,
+          ),
         ].join(" · "),
       ),
       "Recommended checks / பரிந்துரைகள்",

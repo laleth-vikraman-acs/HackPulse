@@ -109,7 +109,8 @@ INSERT OR IGNORE INTO notifications(uid,event,at,target,dedup) SELECT NEW.uid,NE
 INSERT INTO application_events SELECT DISTINCT aid,NEW.state,'system',NEW.updated,NEW.doc FROM application_documents WHERE doc=NEW.doc AND NOT EXISTS(SELECT 1 FROM application_events e WHERE e.aid=application_documents.aid AND e.event=NEW.state AND e.doc=NEW.doc AND e.at=NEW.updated);
 END;
 PRAGMA user_version=5;`);
-    if(Number(version)<6) db.exec(`
+    if (Number(version) < 6)
+      db.exec(`
 CREATE TABLE investigations(id TEXT PRIMARY KEY,aid TEXT NOT NULL REFERENCES applications,version INTEGER NOT NULL,officer TEXT NOT NULL,state TEXT NOT NULL,stage TEXT NOT NULL,mode TEXT NOT NULL,created INTEGER,updated INTEGER,retries INTEGER DEFAULT 0,steps INTEGER DEFAULT 0,deadline INTEGER,lease TEXT,expires INTEGER,memory BLOB,UNIQUE(aid,version));
 CREATE UNIQUE INDEX one_active_run ON investigations(aid) WHERE state IN ('QUEUED','PLANNING','RUNNING','VALIDATING','PAUSED');
 CREATE INDEX scheduled ON investigations(state,updated);
@@ -124,7 +125,48 @@ INSERT OR REPLACE INTO investigation_changes SELECT q.aid,NEW.question,NEW.at FR
 END;
 CREATE TABLE investigation_worker(id INTEGER PRIMARY KEY,at INTEGER);
 PRAGMA user_version=6;`);
-    else if (version !== 6) throw Error("Unknown database version");
+    if (Number(version) < 7)
+      db.exec(`
+CREATE TABLE risk_config(version TEXT PRIMARY KEY,settings TEXT NOT NULL);
+CREATE TABLE risk_assessments(rid TEXT PRIMARY KEY REFERENCES investigations,aid TEXT REFERENCES applications,version INTEGER,at INTEGER,config TEXT REFERENCES risk_config,summary BLOB NOT NULL,UNIQUE(aid,version));
+CREATE TABLE risk_matches(rid TEXT REFERENCES investigations,other TEXT REFERENCES applications,token TEXT,kind TEXT,PRIMARY KEY(rid,other));
+CREATE TRIGGER risk_actions AFTER INSERT ON officer_actions WHEN NEW.decision IN ('DISMISSED','RESOLVED','CORRECTED','UNREADABLE','MATCHED','REJECTED') OR (NEW.decision='CONFIRMED' AND (NEW.subject LIKE 'copy-%' OR NEW.subject LIKE '%:kind')) BEGIN
+INSERT OR REPLACE INTO investigation_changes SELECT NEW.aid,NEW.decision,NEW.at WHERE EXISTS(SELECT 1 FROM investigations WHERE aid=NEW.aid);
+END;
+CREATE TRIGGER risk_notes AFTER INSERT ON annotations WHEN NEW.status='accepted' BEGIN
+INSERT OR REPLACE INTO investigation_changes SELECT DISTINCT i.aid,'correction',NEW.at FROM investigations i JOIN application_documents d ON d.aid=i.aid WHERE i.aid=NEW.scope AND d.doc=NEW.doc;
+END;
+CREATE TRIGGER risk_updated AFTER UPDATE OF status ON annotations WHEN NEW.status='accepted' AND OLD.status!='accepted' BEGIN
+INSERT OR REPLACE INTO investigation_changes SELECT DISTINCT i.aid,'correction',NEW.at FROM investigations i JOIN application_documents d ON d.aid=i.aid WHERE i.aid=NEW.scope AND d.doc=NEW.doc;
+END;
+CREATE TRIGGER risk_pages AFTER UPDATE OF state ON processing WHEN NEW.state IN ('COMPLETED','PARTIALLY_COMPLETED') AND OLD.state!=NEW.state BEGIN
+INSERT OR REPLACE INTO investigation_changes SELECT DISTINCT i.aid,'readings',NEW.updated FROM investigations i JOIN application_documents d ON d.aid=i.aid WHERE d.doc=NEW.doc AND i.version=(SELECT max(version) FROM investigations WHERE aid=i.aid) AND i.stage NOT IN ('master','plan','document');
+END;
+PRAGMA user_version=7;`);
+    if (Number(version) < 8)
+      db.exec(`
+CREATE INDEX notices_by_case ON notifications(aid,uid,seen);
+CREATE INDEX notices_recent ON notifications(uid,at);
+CREATE INDEX assignment ON review_queue(reviewer,aid);
+CREATE INDEX decisions_by_subject ON officer_actions(aid,subject,seq);
+CREATE INDEX recent_events ON application_events(at,aid);
+CREATE INDEX recent_logs ON investigation_log(at,rid);
+CREATE INDEX leased_jobs ON processing(updated) WHERE lease IS NOT NULL;
+CREATE INDEX leased_runs ON investigations(expires) WHERE expires IS NOT NULL;
+CREATE INDEX property_history ON property_events(pid,at);
+PRAGMA user_version=8;`);
+    if (Number(version) < 9)
+      db.exec(`
+CREATE TABLE land_events(seq INTEGER PRIMARY KEY,aid TEXT NOT NULL REFERENCES applications,kind TEXT NOT NULL,actor TEXT NOT NULL,at INTEGER NOT NULL,body BLOB NOT NULL);
+CREATE INDEX land_case ON land_events(aid,kind,seq);
+CREATE TABLE land_shares(id TEXT PRIMARY KEY,aid TEXT NOT NULL REFERENCES applications,token TEXT UNIQUE,expires INTEGER NOT NULL,recipient INTEGER REFERENCES users,status TEXT NOT NULL,scope BLOB NOT NULL);
+CREATE INDEX shared_case ON land_shares(aid);
+CREATE TABLE land_files(id TEXT PRIMARY KEY,aid TEXT NOT NULL REFERENCES applications,hash TEXT NOT NULL,mime TEXT NOT NULL,bytes BLOB NOT NULL);
+CREATE TABLE land_visits(aid TEXT PRIMARY KEY REFERENCES applications,inspector TEXT,state TEXT NOT NULL,version INTEGER NOT NULL,boundary INTEGER NOT NULL);
+CREATE INDEX field_assignment ON land_visits(inspector);
+CREATE TABLE land_reports(id TEXT PRIMARY KEY,aid TEXT NOT NULL REFERENCES applications,version INTEGER NOT NULL,at INTEGER NOT NULL,hash TEXT NOT NULL,bytes BLOB NOT NULL,UNIQUE(aid,version));
+PRAGMA user_version=9;`);
+    else if (version !== 9) throw Error("Unknown database version");
     db.exec("COMMIT");
     connection = db;
     return db;

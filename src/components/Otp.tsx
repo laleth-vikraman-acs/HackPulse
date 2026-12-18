@@ -20,11 +20,22 @@ export function Otp({
     [value, set] = useState(""),
     [pos, focus] = useState(0);
   useEffect(() => {
-    const update = () => setTime(Date.now());
+    let timer: ReturnType<typeof setTimeout>;
+    const update = () => {
+      clearTimeout(timer);
+      if (document.hidden) return;
+      const time = Date.now();
+      setTime(time);
+      if (time < Math.max(p.expires, p.resend))
+        timer = setTimeout(update, 1000);
+    };
+    document.addEventListener("visibilitychange", update);
     update();
-    const id = setInterval(update, 500);
-    return () => clearInterval(id);
-  }, []);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [p.expires, p.resend]);
   const seconds = Math.max(0, Math.ceil((p.expires - now) / 1000)),
     wait = Math.max(0, Math.ceil((p.resend - now) / 1000));
   return (

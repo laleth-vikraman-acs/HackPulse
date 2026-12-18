@@ -1,12 +1,10 @@
 ﻿import { useState, type CSSProperties } from "react";
-import { motion, useReducedMotion } from "motion/react";
 import { Search, X, ArrowRight, Info } from "lucide-react";
 import { services, type Service } from "@/config/services";
 import { useLanguage } from "./shared";
 export function Services({ choose }: { choose: (s: Service) => void }) {
   const { ta, t } = useLanguage(),
-    [query, set] = useState(""),
-    reduce = useReducedMotion();
+    [query, set] = useState("");
   const results = services.filter((s) =>
     [
       s.title,
@@ -51,14 +49,11 @@ export function Services({ choose }: { choose: (s: Service) => void }) {
       </p>
       <div className="cards" aria-live="polite">
         {results.map((s) => (
-          <motion.button
+          <button
             tabIndex={0}
             key={s.id}
             style={{ "--accent": s.color } as CSSProperties}
             className="card"
-            whileHover={reduce ? undefined : { y: -5 }}
-            whileTap={reduce ? undefined : { scale: 0.98 }}
-            transition={{ duration: 0.2 }}
             onClick={() => choose(s)}
           >
             <span className="tile">
@@ -69,7 +64,7 @@ export function Services({ choose }: { choose: (s: Service) => void }) {
             <span className="arrow">
               <ArrowRight size={19} />
             </span>
-          </motion.button>
+          </button>
         ))}
         {!results.length && (
           <div className="col-span-full py-8">

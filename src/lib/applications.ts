@@ -175,7 +175,7 @@ export function listing(user: Account) {
         (dept
           ? "JOIN review_queue q ON a.id=q.aid WHERE submitted IS NOT NULL AND (reviewer IS NULL OR reviewer=?)"
           : "WHERE uid=?") +
-        " ORDER BY a.updated DESC",
+        " ORDER BY a.updated DESC" + (dept ? ",q.seq ASC" : ""),
     )
     .all(dept ? user.reference : owner(user))
     .map((r) => ({ ...r, place: parse(r.place) }) as Summary);

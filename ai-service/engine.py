@@ -88,6 +88,20 @@ def load(data,page,mime):
 def encode(g):
     return base64.b64encode(cv2.imencode(".png",g)[1]).decode()
 
+def fingerprint(gray):
+    import hashlib
+    normalized=cv2.resize(gray,(512,512),interpolation=cv2.INTER_AREA)
+    pixel=hashlib.sha256(normalized.tobytes()).hexdigest()
+    ink=cv2.threshold(normalized,0,255,cv2.THRESH_BINARY_INV+cv2.THRESH_OTSU)[1]
+    x,y,w,h=cv2.boundingRect(ink)
+    if w>24 and h>24:
+        normalized=normalized[y:y+h,x:x+w]
+    tile=cv2.resize(normalized,(32,32),interpolation=cv2.INTER_AREA)
+    coeff=cv2.dct(tile.astype(np.float32))[:8,:8].flatten()[1:]
+    threshold=np.median(coeff)
+    bits="".join("1" if v>threshold else "0" for v in coeff)
+    return dict(pixels=pixel,phash=bits if np.std(tile)>1 else "",regions=cv2.resize(tile,(4,4),interpolation=cv2.INTER_AREA).flatten().tolist())
+
 def process(data,page,mime,lang="tam+eng",task="auto",event=lambda _:None):
     start=time.monotonic()
     event("INSPECTING")
@@ -143,7 +157,7 @@ def process(data,page,mime,lang="tam+eng",task="auto",event=lambda _:None):
     if any(x["alternatives"] for x in fields):q["issues"].append("conflict")
     if any(x["score"]<45 for x in original["words"]):q["issues"].append("uncertain")
     event("GENERATING_SUMMARY")
-    return dict(page=page,kind=kind,heading=heading,headingMethod=heading_method,original=original,second=second,fields=fields,quality=q,
+    return dict(fingerprint=fingerprint(g),page=page,kind=kind,heading=heading,headingMethod=heading_method,original=original,second=second,fields=fields,quality=q,
         methods=methods,device=device,geometry=geom,dimensions=list(g.shape[::-1]),output=list(enhanced.shape[::-1]) if enhanced is not None else None,
         enhanced=encode(enhanced) if enhanced is not None else None,ms=round(1000*(time.monotonic()-start)),
         summary=dict(review=sum(f["confidence"]!="HIGH" for f in fields),missing=[k for k in ["holder","area","survey","date"] if not any(f["key"]==k for f in fields)]))

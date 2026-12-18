@@ -34,6 +34,11 @@ export const agents = {
     "Check identities, dates and conflicts|பெயர், தேதி மற்றும் முரண்பாடுகள்",
     "compare_fields",
   ],
+  risk: [
+    "Risk Assessment|இடர் மதிப்பீடு",
+    "Evaluate conflicts and evidence coverage|முரண்பாடுகள் மற்றும் ஆதாரங்களின் முழுமை",
+    "assess_conflicts",
+  ],
   evidence: [
     "Evidence|ஆதாரம்",
     "Evaluate gaps and earlier responses|விடுபட்ட ஆதாரங்களை மதிப்பிடு",
@@ -108,6 +113,8 @@ export const dictionary: Record<string, string> = {
   MODEL_ASSISTED: "Model assisted|மாதிரி உதவி",
 };
 export type Fact = {
+  reading?: number;
+  sourceJob?: string;
   doc: string;
   page: number;
   key: string;
@@ -118,6 +125,8 @@ export type Fact = {
   box?: number[] | null;
 };
 export type File7 = {
+  prints?: import("./similarity.ts").Print[];
+  text8?: string;
   id: string;
   name: string;
   category: string;
@@ -169,6 +178,7 @@ export type Task = {
   summary: string;
 };
 export type Memory = {
+  risk?: import("./risk.ts").Assessment;
   goal: string;
   service: string;
   files: File7[];

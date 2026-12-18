@@ -349,6 +349,31 @@
 .line7 svg {
   color: #4264a0;
 }
+.trend7 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 1.6fr));
+  overflow-wrap: anywhere;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 0;
+  font-size: 13px;
+}
+.trend7 div {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.office7 .trend7 progress {
+  width: 0;
+  flex: 1;
+  max-width: 70%;
+  min-width: 0;
+}
+.office7 .trend7 div:first-of-type progress {
+  accent-color: #2857d6;
+}
 .office7 progress {
   max-width: 40%;
   height: 9px;

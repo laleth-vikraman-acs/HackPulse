@@ -1,9 +1,13 @@
 "use client";
+import dynamic from "next/dynamic";
+const Assignments = dynamic(() => import("../land9/Assignments"));
+const Centre = dynamic(() => import("./Risk").then((m) => m.Centre));
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
+  ShieldAlert,
   Activity,
   LayoutDashboard,
   ClipboardList,
@@ -38,7 +42,7 @@ import type { Department, Detail } from "@/lib/investigation/office";
 import { live, localize } from "@/lib/investigation/catalog";
 import { status, tr, type Entry } from "@/lib/requests";
 import type { Account } from "@/lib/validation";
-import Case from "./Case";
+const Case = dynamic(() => import("./Case"));
 
 type Row = Department["cases"][number];
 const main = "/department/applications";
@@ -56,6 +60,7 @@ const routes = [
   "settings",
   "profile",
   "alerts",
+  "risk",
 ];
 const titles = [
   "Department Overview|துறை மேலோட்டம்",
@@ -71,6 +76,7 @@ const titles = [
   "Settings|அமைப்புகள்",
   "Department Profile|துறை சுயவிவரம்",
   "Notifications|அறிவிப்புகள்",
+  "Risk & Conflict Centre|இடர் மற்றும் முரண்பாட்டு மையம்",
 ];
 const icons = [
   LayoutDashboard,
@@ -86,6 +92,7 @@ const icons = [
   Settings,
   UserRound,
   Bell,
+  ShieldAlert,
 ];
 const filters = [
   "all",
@@ -141,7 +148,11 @@ function match(r: Row, key: string) {
   }
 }
 const url = (k: string) =>
-  k === "overview" ? "/department/dashboard" : main + "?view=" + k;
+  k === "risk"
+    ? "/department/risk"
+    : k === "overview"
+      ? "/department/dashboard"
+      : main + "?view=" + k;
 function search(r: Row, q: string) {
   return [
     r.ref,
@@ -304,9 +315,82 @@ function Overview({ data }: { data: Department }) {
           </section>
         )}
       </div>
+      <Trends data={data} />
     </>
   );
 }
+function Trends({ data }: { data: Department }) {
+  const { t, ta } = useLanguage();
+  const rows = data.cases;
+  if (!rows.length) return null;
+  const peak = Math.max(
+    1,
+    ...data.week.flatMap((day) => [day.submitted, day.closed]),
+  );
+  return (
+    <div className="pair7">
+      <section className="card7">
+        <h2>{t("Applications by status", "நிலைப்படி விண்ணப்பங்கள்")}</h2>
+        {Array.from(new Set(rows.map((r) => r.status)))
+          .sort()
+          .map((s) => {
+            const n = rows.filter((r) => r.status === s).length;
+            return (
+              <div className="line7" key={s}>
+                <span>
+                  <Pill v={s} />
+                </span>
+                <progress
+                  aria-label={tr(status[s] || s, ta)}
+                  value={n}
+                  max={rows.length}
+                />
+                <strong>{n}</strong>
+              </div>
+            );
+          })}
+      </section>
+      <section className="card7">
+        <h2>{t("Last seven days · IST", "கடந்த ஏழு நாட்கள் · இந்திய நேரம்")}</h2>
+        <div className="trend7">
+          <small>{t("Date", "தேதி")}</small>
+          <small>{t("Submitted", "சமர்ப்பிப்பு")}</small>
+          <small>{t("Reviews signed off", "முடித்த ஆய்வுகள்")}</small>
+        </div>
+        {data.week.map((day) => {
+          const date = new Date(day.at).toLocaleDateString(
+            ta ? "ta-IN" : "en-IN",
+            { day: "numeric", month: "short", timeZone: "Asia/Kolkata" },
+          );
+          return (
+            <div className="trend7" key={day.at}>
+              <span>{date}</span>
+              <div>
+                <progress
+                  aria-label={date + " " + t("Submitted", "சமர்ப்பிப்பு")}
+                  max={peak}
+                  value={day.submitted}
+                />
+                {day.submitted}
+              </div>
+              <div>
+                <progress
+                  aria-label={
+                    date + " " + t("Reviews signed off", "முடித்த ஆய்வுகள்")
+                  }
+                  max={peak}
+                  value={day.closed}
+                />
+                {day.closed}
+              </div>
+            </div>
+          );
+        })}
+      </section>
+    </div>
+  );
+}
+
 function Log({ data, limit = 40 }: { data: Department; limit?: number }) {
   const { t, ta } = useLanguage();
   return (
@@ -551,27 +635,53 @@ export default function DepartmentLayout({
 }) {
   const { ta, t } = useLanguage(),
     [data, set] = useState(initial),
+    [previous, remember] = useState(initial),
     [mobile, open] = useState(false),
     [mini, collapse] = useState(false),
     [term, find] = useState(""),
     router = useRouter(),
     sidebar = useRef<HTMLDivElement>(null);
+  if (previous !== initial) {
+    remember(initial);
+    set(initial);
+  }
   useEffect(() => {
+    if (app) return;
     const ctrl = new AbortController();
+    let pending = false;
     const check = async () => {
-      if (document.hidden) return;
+      if (document.hidden || pending) return;
+      pending = true;
       try {
-        const r = await fetch("/api/investigations", { signal: ctrl.signal });
+        const r = await fetch("/api/investigations", {
+          headers: { "x-queue-revision": data.revision },
+          signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(12000)]),
+        });
         if (r.status === 401) return location.replace("/department/login");
-        if (r.ok) set(await r.json());
-      } catch {}
+        if (r.ok && r.status !== 204) {
+          const next = await r.json();
+          if (!ctrl.signal.aborted) set(next);
+        }
+      } catch {
+      } finally {
+        pending = false;
+      }
     };
-    const timer = setInterval(check, 12000);
+    document.addEventListener("visibilitychange", check);
+    const timer = setInterval(
+      check,
+      data.cases.some((r) =>
+        ["RUNNING", "VALIDATING", "QUEUED", "PLANNING"].includes(r.state),
+      )
+        ? 12000
+        : 30000,
+    );
     return () => {
       ctrl.abort();
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
     };
-  }, []);
+  }, [app, data.cases, data.revision]);
   const current = app ? 1 : Math.max(0, routes.indexOf(view)),
     count = (i: number) => data.cases.filter((r) => match(r, routes[i])).length;
   const nav = (i: number) => {
@@ -579,6 +689,7 @@ export default function DepartmentLayout({
     return (
       <Link
         key={i}
+        prefetch={false}
         title={tr(titles[i], ta)}
         aria-label={tr(titles[i], ta)}
         aria-current={i === current ? "page" : undefined}
@@ -616,7 +727,7 @@ export default function DepartmentLayout({
             <small>{t("Department Portal", "துறைத் தளம்")}</small>
           </span>
         </Link>
-        <nav>{icons.slice(0, 9).map((_, i) => nav(i))}</nav>
+        <nav>{[0, 1, 2, 13, 3, 4, 5, 6, 7, 8].map(nav)}</nav>
         <nav>
           {[9, 10, 11].map(nav)}
           <button
@@ -704,6 +815,7 @@ export default function DepartmentLayout({
         </Link>
       </div>
       <main className="workspace7">
+        {view === "inspections" && !app && <Assignments />}
         {app && detail && row ? (
           <Case
             key={app.id + app.status}
@@ -713,6 +825,8 @@ export default function DepartmentLayout({
             tab={tab}
             online={data.online}
           />
+        ) : view === "risk" ? (
+          <Centre data={data} />
         ) : view === "overview" ? (
           <Overview data={data} />
         ) : view === "logs" ? (

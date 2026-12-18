@@ -1,3 +1,5 @@
+import {demoEnabled} from "./demo";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { one, run } from "./db";
@@ -10,8 +12,9 @@ export const options = {
   path: "/",
 };
 export const lifetime = 8 * 3600;
-export const sessionName = options.secure ? "__Host-ent" : "ent";
-export const pendingName = options.secure ? "__Host-pending" : "pending";
+const recording=demoEnabled()&&process.env.VIDEO_DEMO==="1";
+export const sessionName = recording?"ent-video": options.secure ? "__Host-ent" : "ent";
+export const pendingName = recording?"pending-video": options.secure ? "__Host-pending" : "pending";
 export function audit(event: string, uid: number | null = null) {
   run(
     "INSERT INTO authentication_events(event,uid,at) VALUES(?,?,?)",
@@ -34,7 +37,7 @@ export function issue(uid: number, old: string) {
   audit("signed_in", uid);
   return value;
 }
-export async function current(): Promise<Account | null> {
+export const current = cache(async function current(): Promise<Account | null> {
   const value = (await cookies()).get(sessionName)?.value;
   if (!value) return null;
   const user = one(
@@ -45,7 +48,7 @@ WHERE token=? AND expires>? AND u.active=1 AND ((role='citizen' AND verified IS 
     Date.now(),
   );
   return user ? ({ ...user } as Account) : null;
-}
+});
 export async function requireRole(role: Account["role"], service?: string) {
   const user = await current();
   if (!user)

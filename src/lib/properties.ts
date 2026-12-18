@@ -20,14 +20,29 @@ export function owner(user: Account) {
   if (!row) throw Error("denied");
   return Number(row.uid);
 }
-export const catalog = () =>
+const readDirectory = (demo: boolean) =>
   directory(
     database()
       .prepare("SELECT metadata FROM location_imports")
       .all()
       .map((x) => JSON.parse(String(x.metadata))),
-    demoEnabled(),
+    demo,
   );
+// Only public metadata. Import scripts commit from a different SQLite connection.
+let directoryCache:
+  | { rev: number; demo: boolean; data: ReturnType<typeof directory> }
+  | undefined;
+export function catalog() {
+  const rev = Number(one("PRAGMA data_version")?.data_version),
+    demo = demoEnabled();
+  if (
+    !directoryCache ||
+    directoryCache.rev !== rev ||
+    directoryCache.demo !== demo
+  )
+    directoryCache = { rev, demo, data: readDirectory(demo) };
+  return directoryCache.data;
+}
 export function property(uid: number, id: string) {
   const row = one(
     "SELECT *, (SELECT count(application) FROM property_services WHERE pid=properties.id) links FROM properties WHERE id=? AND uid=?",

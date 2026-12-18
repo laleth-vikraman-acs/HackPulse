@@ -1,0 +1,251 @@
+.vid {
+  width: min(1100px, 94%);
+  margin: auto;
+  padding: 20px 0 64px;
+  color: #142e55;
+  line-height: 1.55;
+}
+.vid header,
+.vidhero,
+.vidfocus footer,
+.vidcontrols,
+.vid button,
+.vidaccess a,
+.vidfocus a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.vid button,
+.vid summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.vid button {
+  padding: 9px;
+  border-radius: 10px;
+}
+.vid button:hover {
+  background: #ebf5f7;
+}
+.vid button:disabled {
+  opacity: 0.35;
+}
+.vidhero {
+  margin: 22px 0;
+  padding: 36px;
+  background: linear-gradient(110deg, #102d60, #075d65);
+  color: white;
+  border-radius: 22px;
+  gap: 32px;
+}
+.vidhero p {
+  max-width: 510px;
+  color: #deeffb;
+}
+.vid small {
+  font-size: 12px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  font-weight: 750;
+  color: #087266;
+}
+.vidhero small {
+  color: #88efe0;
+}
+.vid h1,
+.vid h2 {
+  font-weight: 750;
+  line-height: 1.15;
+  margin: 10px 0;
+}
+.vid h1 {
+  font-size: clamp(30px, 4vw, 48px);
+  letter-spacing: -0.035em;
+}
+.vidcase {
+  background: #ffffff10;
+  padding: 18px;
+  border: 1px solid #ffffff42;
+  border-radius: 14px;
+  flex-shrink: 0;
+  overflow-wrap: anywhere;
+}
+.vidcase p {
+  margin: 6px 0;
+}
+.vidaccess,
+.vidsetup,
+.vidfocus,
+.vidlist {
+  padding: 16px 22px;
+  border: 1px solid #dbe5ed;
+  border-radius: 16px;
+  background: white;
+  margin-top: 12px;
+}
+.vid summary {
+  list-style: revert;
+}
+.vidaccess a,
+.vidfocus a {
+  display: inline-flex;
+  color: #006960;
+  gap: 3px;
+  font-weight: 700;
+  margin: 6px 12px 0 0;
+}
+.vid a:hover {
+  text-decoration: underline;
+}
+.vidroles,
+.vidgrid {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 15px;
+}
+.vidroles input {
+  border: 1px solid #c7d2de;
+  padding: 6px;
+  border-radius: 6px;
+  max-width: 100%;
+  width: 240px;
+}
+.vidroles button {
+  display: inline-flex;
+}
+.vid ol {
+  list-style: decimal;
+  padding-left: 24px;
+  margin-top: 10px;
+}
+.vid li {
+  padding: 4px;
+}
+.vidgrid {
+  grid-template-columns: 36% 1fr;
+  align-items: start;
+}
+.vidlist button {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  font-size: 14px;
+  margin-top: 4px;
+}
+.vid time {
+  font-variant-numeric: tabular-nums;
+  color: #087266;
+  white-space: nowrap;
+}
+.vidlist button[aria-current] {
+  background: #d9f5ee;
+  color: #00554a;
+}
+.vidfocus {
+  position: sticky;
+  top: 14px;
+  padding: 26px;
+  box-shadow: 0 12px 44px #1336610d;
+}
+.vidcontrols button:first-child,
+.vidcontrols button:first-child:hover {
+  background: #087266;
+  color: white;
+}
+.vidcontrols input {
+  accent-color: #087266;
+  min-width: 0;
+  flex: 1;
+}
+.vidfocus p,
+.vidroles p {
+  margin: 6px 0 18px;
+  color: #485e74;
+}
+.vidcontrols + p {
+  font-size: 13px;
+}
+.vid h2 {
+  font-size: 27px;
+  margin-bottom: 22px;
+}
+.vid blockquote {
+  margin: 8px 0 18px;
+  padding: 16px;
+  background: #eff7fa;
+  border-left: 3px solid teal;
+  font-size: 18px;
+}
+.vidprint {
+  display: none;
+}
+@media (max-width: 800px) {
+  .vidgrid,
+  .vidroles,
+  .vidhero {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .vidhero,
+  .vidfocus,
+  .vidlist {
+    padding: 16px;
+  }
+  .vidfocus {
+    position: static;
+    order: -1;
+  }
+  .vid header {
+    flex-wrap: wrap;
+  }
+  .vidcontrols {
+    flex-wrap: wrap;
+  }
+  .vidcontrols input {
+    flex-basis: 100%;
+  }
+  .vidfocus footer {
+    gap: 2px;
+  }
+  .vidfocus button {
+    padding: 6px;
+  }
+}
+@media print {
+  .vid header,
+  .vidaccess,
+  .vidsetup,
+  .vidgrid {
+    display: none;
+  }
+  .vidprint {
+    display: block;
+  }
+  .vid,
+  .vidhero,
+  .vidhero p,
+  .vidhero small {
+    color: black;
+    background: white;
+    padding: 0;
+    width: 100%;
+    font-size: 10pt;
+  }
+  .vid article {
+    break-inside: avoid;
+  }
+  .vid h2 {
+    font-size: 13pt;
+    margin: 12pt 0 4pt;
+  }
+  .vid blockquote {
+    padding: 5pt;
+    font-size: 11pt;
+    margin: 5pt 0;
+  }
+}

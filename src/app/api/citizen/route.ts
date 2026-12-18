@@ -9,6 +9,7 @@ import {
   communicate,
   communication,
   counters,
+  inbox,
   update,
   hub,
   getReport,
@@ -25,6 +26,15 @@ export async function GET(req: Request) {
   try {
     if (q.has("communication")) return json(communication(user, id));
     const uid = owner(user);
+    if (q.has("inbox"))
+      return json(
+        inbox(
+          uid,
+          Math.min(1000000, Math.max(0, Number(q.get("inbox")) | 0)),
+          (q.get("kind") || "").slice(0, 100),
+          q.has("only"),
+        ),
+      );
     if (q.has("receipt")) return json(getReport(user, id));
     if (q.has("file")) {
       if (

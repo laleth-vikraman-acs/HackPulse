@@ -1,3 +1,5 @@
+import { stored, familyChanged } from "./ledger9";
+import { validateFamily } from "./kin9";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { one, run, transaction } from "./db";
@@ -18,6 +20,7 @@ const required = clean.min(1);
 const prefs = z.object({
   quiet: z.boolean(),
   external: z.boolean(),
+  investigationAI: z.boolean().optional(),
   large: z.boolean(),
   contrast: z.boolean(),
   motion: z.boolean(),
@@ -25,7 +28,7 @@ const prefs = z.object({
   mini: z.boolean(),
 });
 export function preferences(uid: number) {
-  return prefs.parse(
+  const saved = prefs.parse(
     parse(
       one("SELECT prefs FROM citizen_preferences WHERE uid=?", uid)?.prefs,
     ) || {
@@ -38,6 +41,7 @@ export function preferences(uid: number) {
       mini: false,
     },
   );
+  return { ...saved, investigationAI: saved.investigationAI ?? false };
 }
 export type Question = {
   id: string;
@@ -229,6 +233,15 @@ export function reviewChange(user: Account, input: unknown) {
       );
       run("UPDATE applications SET updated=? WHERE id=?", now, x.aid);
     } else {
+      if (
+        one(
+          "SELECT 1 FROM investigations WHERE aid=? UNION ALL SELECT 1 FROM land_events WHERE aid=? UNION ALL SELECT 1 FROM land_visits WHERE aid=? LIMIT 1",
+          x.aid,
+          x.aid,
+          x.aid,
+        )
+      )
+        throw Error("Use reviewed publication");
       if (!x.answer || qs.some((v) => !v.accepted)) throw Error();
       run(
         "INSERT INTO report_publications VALUES(?,?,?)",
@@ -275,6 +288,31 @@ export function counters(uid: number) {
     uid,
   )!;
   return { unread: Number(r.unread), tasks: Number(r.tasks) };
+}
+export function inbox(
+  uid: number,
+  page = 0,
+  kind = "",
+  only = false,
+  size = 25,
+) {
+  return all(
+    "SELECT rowid id,aid,event,at,seen,target,(SELECT instructions FROM information_requests WHERE id=notifications.dedup AND aid=notifications.aid) detail FROM notifications WHERE uid=? AND (?='' OR event=?) AND (?=0 OR seen=0) ORDER BY at DESC,rowid DESC LIMIT ? OFFSET ?",
+    uid,
+    kind,
+    kind,
+    Number(only),
+    size,
+    page * size,
+  ) as {
+    id: number;
+    aid: string;
+    event: string;
+    at: number;
+    seen: number;
+    target: string;
+    detail: string;
+  }[];
 }
 export function hub(user: Account, section: string) {
   const uid = owner(user);
@@ -327,19 +365,13 @@ SELECT f.*,v.label,v.pid linked,p.state,p.updated FROM files f LEFT JOIN vault_l
     removable: !!d.removable,
     apps: Array.from(linksByDocument.get(str(d.id)) || []),
   }));
-  const notices = all(
-    "SELECT rowid id,aid,event,at,seen,target,(SELECT instructions FROM information_requests WHERE id=notifications.dedup AND aid=notifications.aid) detail FROM notifications WHERE uid=? ORDER BY at DESC,rowid DESC LIMIT ?",
+  const notices = inbox(
     uid,
-    section === "notifications" ? -1 : 6,
-  ) as {
-    id: number;
-    aid: string;
-    event: string;
-    at: number;
-    seen: number;
-    target: string;
-    detail: string;
-  }[];
+    0,
+    "",
+    false,
+    section === "notifications" ? 25 : 6,
+  );
   const profile = one(
     "SELECT mobile,email,last_login FROM users WHERE id=?",
     uid,
@@ -399,6 +431,12 @@ SELECT f.*,v.label,v.pid linked,p.state,p.updated FROM files f LEFT JOIN vault_l
     docs,
     requests,
     notices,
+    noticeKinds:
+      section === "notifications"
+        ? all("SELECT DISTINCT event FROM notifications WHERE uid=?", uid).map(
+            (r) => str(r.event),
+          )
+        : [],
     profile: {
       email: str(profile.email),
       mobile: str(profile.mobile),
@@ -414,6 +452,11 @@ SELECT f.*,v.label,v.pid linked,p.state,p.updated FROM files f LEFT JOIN vault_l
 }
 export type Data = ReturnType<typeof hub>;
 const member = z.object({
+  parents: z.array(required).max(8).optional(),
+  partners: z.array(required).max(8).optional(),
+  evidence: clean.optional(),
+  objection: clean.optional(),
+  remove: z.boolean().optional(),
   id: required,
   name: required,
   relation: required,
@@ -701,6 +744,17 @@ export function update(user: Account, input: unknown, token: string) {
         throw Error();
       if (x.action === "family" && x.member) {
         const f = x.member;
+        const rows = stored(uid),
+          prior = rows.find((r) => r.id === f.id);
+        const next = rows.filter((r) => r.id !== f.id);
+        if (!f.remove) next.push(f);
+        validateFamily(next);
+        if (f.remove) {
+          if (!prior) throw Error();
+          run("DELETE FROM citizen_family WHERE uid=? AND id=?", uid, f.id);
+          familyChanged(uid, prior.pid || "", user.reference);
+          return { ok: true };
+        }
         if (f.doc && !docs.some((d) => d.id === f.doc)) throw Error();
         if (
           !run(
@@ -712,6 +766,9 @@ export function update(user: Account, input: unknown, token: string) {
           ).changes
         )
           throw Error();
+        familyChanged(uid, f.pid, user.reference);
+        if (prior?.pid && prior.pid !== f.pid)
+          familyChanged(uid, prior.pid, user.reference);
       } else {
         const d = docs.find((d) => d.id === id);
         if (!d) throw Error();
